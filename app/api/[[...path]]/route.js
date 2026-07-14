@@ -2,6 +2,7 @@ import { MongoClient } from 'mongodb'
 import { v4 as uuidv4 } from 'uuid'
 import { NextResponse } from 'next/server'
 import { getSupabase, ensureBucket, BUCKET, categoryFromMime, slugifyName } from '@/lib/supabase'
+import { SEED_CONTENT } from '@/lib/portfolio-data'
 
 export const runtime = 'nodejs'
 
@@ -20,9 +21,17 @@ async function connectToMongo() {
 function handleCORS(response) {
   response.headers.set('Access-Control-Allow-Origin', process.env.CORS_ORIGINS || '*')
   response.headers.set('Access-Control-Allow-Methods', 'GET, POST, PUT, DELETE, OPTIONS, PATCH')
-  response.headers.set('Access-Control-Allow-Headers', 'Content-Type, Authorization')
+  response.headers.set('Access-Control-Allow-Headers', 'Content-Type, Authorization, x-admin-token')
   response.headers.set('Access-Control-Allow-Credentials', 'true')
   return response
+}
+
+function requireAdmin(request) {
+  const token = request.headers.get('x-admin-token')
+  const expected = process.env.ADMIN_PASSWORD
+  if (!expected) return true // no password set = open (dev)
+  if (token && token === expected) return true
+  return false
 }
 
 export async function OPTIONS() {
@@ -71,6 +80,7 @@ async function handleRoute(request, { params }) {
 
     // POST /api/files/upload  — multipart, single or multi file
     if (route === '/files/upload' && method === 'POST') {
+      if (!requireAdmin(request)) return handleCORS(NextResponse.json({ error: 'unauthorized' }, { status: 401 }))
       await ensureBucket()
       const supabase = getSupabase()
 
@@ -142,6 +152,7 @@ async function handleRoute(request, { params }) {
 
     // DELETE /api/files/:id
     if (route.startsWith('/files/') && method === 'DELETE') {
+      if (!requireAdmin(request)) return handleCORS(NextResponse.json({ error: 'unauthorized' }, { status: 401 }))
       const id = route.replace('/files/', '')
       const doc = await db.collection('files').findOne({ id })
       if (!doc) return handleCORS(NextResponse.json({ error: 'not found' }, { status: 404 }))
@@ -156,6 +167,7 @@ async function handleRoute(request, { params }) {
 
     // PATCH /api/files/:id  — attach/rename
     if (route.startsWith('/files/') && method === 'PATCH') {
+      if (!requireAdmin(request)) return handleCORS(NextResponse.json({ error: 'unauthorized' }, { status: 401 }))
       const id = route.replace('/files/', '')
       const body = await request.json()
       const update = {}
@@ -170,6 +182,51 @@ async function handleRoute(request, { params }) {
       if (!res || !res.value) return handleCORS(NextResponse.json({ error: 'not found' }, { status: 404 }))
       const { _id, ...safe } = res.value
       return handleCORS(NextResponse.json({ ok: true, file: safe }))
+    }
+
+    // ---------------- Admin auth ----------------
+    if (route === '/admin/login' && method === 'POST') {
+      const body = await request.json()
+      const expected = process.env.ADMIN_PASSWORD
+      if (!expected || body?.password === expected) {
+        return handleCORS(NextResponse.json({ ok: true, token: expected || 'open' }))
+      }
+      return handleCORS(NextResponse.json({ error: 'invalid password' }, { status: 401 }))
+    }
+
+    // ---------------- Site content (whole-site CMS) ----------------
+    if (route === '/content' && method === 'GET') {
+      let doc = await db.collection('site_content').findOne({ id: 'main' })
+      if (!doc) {
+        doc = { id: 'main', content: SEED_CONTENT, updatedAt: new Date() }
+        await db.collection('site_content').insertOne(doc)
+      }
+      return handleCORS(NextResponse.json(doc.content))
+    }
+
+    if (route === '/content' && method === 'PUT') {
+      if (!requireAdmin(request)) return handleCORS(NextResponse.json({ error: 'unauthorized' }, { status: 401 }))
+      const body = await request.json()
+      if (!body || typeof body !== 'object') return handleCORS(NextResponse.json({ error: 'invalid payload' }, { status: 400 }))
+      // Minimal shape validation
+      const shape = ['owner', 'chapters', 'categories', 'projects', 'skills', 'experience']
+      for (const k of shape) if (!(k in body)) return handleCORS(NextResponse.json({ error: `missing key: ${k}` }, { status: 400 }))
+      await db.collection('site_content').updateOne(
+        { id: 'main' },
+        { $set: { id: 'main', content: body, updatedAt: new Date() } },
+        { upsert: true }
+      )
+      return handleCORS(NextResponse.json({ ok: true, updatedAt: new Date() }))
+    }
+
+    if (route === '/content/reset' && method === 'POST') {
+      if (!requireAdmin(request)) return handleCORS(NextResponse.json({ error: 'unauthorized' }, { status: 401 }))
+      await db.collection('site_content').updateOne(
+        { id: 'main' },
+        { $set: { id: 'main', content: SEED_CONTENT, updatedAt: new Date() } },
+        { upsert: true }
+      )
+      return handleCORS(NextResponse.json({ ok: true, content: SEED_CONTENT }))
     }
 
     return handleCORS(NextResponse.json({ error: `Route ${route} not found` }, { status: 404 }))
