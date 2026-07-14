@@ -16,8 +16,8 @@ const serif = Instrument_Serif({
 })
 
 export const metadata = {
-  title: 'Aarav Mehta — Strategic Finance, M&A & AI-driven Corporate Strategy',
-  description: 'Portfolio of a strategic finance and corporate strategy operator. Financial modelling, valuation, M&A research, market intelligence, AI automation, and executive dashboards.',
+  title: 'Deepak — Investment Banking, Strategic Finance & M&A',
+  description: 'Institutional-grade financial intelligence — DCF, LBO, M&A execution, corporate development, and AI-augmented deal workflows. Case studies, selected transactions, and downloadable analytics artefacts.',
 }
 
 export default function RootLayout({ children }) {

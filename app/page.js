@@ -69,6 +69,53 @@ const MagneticButton = ({ children, className = '', ...props }) => {
   )
 }
 
+// Parse "$4.8B+" → { prefix:'$', number:4.8, suffix:'B+', decimals:1 }
+const parseMetric = (str) => {
+  const m = String(str ?? '').match(/^([^\d.-]*)([\d.,]+)(.*)$/)
+  if (!m) return { prefix: '', number: 0, suffix: String(str ?? ''), decimals: 0 }
+  const numStr = m[2].replace(/,/g, '')
+  const decimals = (numStr.split('.')[1] || '').length
+  return { prefix: m[1], number: parseFloat(numStr), suffix: m[3], decimals: Math.min(decimals, 2) }
+}
+
+// Animate a number from 0 → target when scrolled into view
+const CountUp = ({ raw, duration = 1600, className = '' }) => {
+  const ref = useRef(null)
+  const [val, setVal] = useState(0)
+  const [done, setDone] = useState(false)
+  const parsed = useMemo(() => parseMetric(raw), [raw])
+  useEffect(() => {
+    if (!ref.current || done) return
+    const el = ref.current
+    const io = new IntersectionObserver(([entry]) => {
+      if (entry.isIntersecting) {
+        setDone(true)
+        const start = performance.now()
+        const to = parsed.number
+        const tick = (now) => {
+          const t = Math.min(1, (now - start) / duration)
+          const eased = 1 - Math.pow(1 - t, 4)
+          setVal(to * eased)
+          if (t < 1) requestAnimationFrame(tick)
+          else setVal(to)
+        }
+        requestAnimationFrame(tick)
+        io.disconnect()
+      }
+    }, { threshold: 0.4 })
+    io.observe(el)
+    return () => io.disconnect()
+  }, [parsed.number, duration, done])
+  const display = parsed.decimals ? val.toFixed(parsed.decimals) : Math.round(val).toLocaleString()
+  return (
+    <span ref={ref} className={className}>
+      <span>{parsed.prefix}</span>
+      <span className="tabular-nums">{display}</span>
+      <span>{parsed.suffix}</span>
+    </span>
+  )
+}
+
 /* --------------------------- Nav --------------------------- */
 
 const Nav = ({ recruiterMode, setRecruiterMode, onOpenSearch }) => {
@@ -129,10 +176,11 @@ const Nav = ({ recruiterMode, setRecruiterMode, onOpenSearch }) => {
 /* ------------------------------ HERO ------------------------------ */
 
 const Hero = ({ onOpenContact }) => {
-  const { owner } = useSite()
+  const { owner, expertise } = useSite()
   const { scrollY } = useScroll()
   const y = useTransform(scrollY, [0, 500], [0, 120])
   const opacity = useTransform(scrollY, [0, 400], [1, 0])
+  const chips = expertise || ['Strategic Finance', 'Valuation', 'M&A', 'Investment Banking', 'FP&A', 'Corporate Development', 'AI for Finance']
   return (
     <section id="top" className="relative min-h-[100svh] pt-32 overflow-hidden">
       <div className="absolute inset-0 noise-bg" />
@@ -147,21 +195,32 @@ const Hero = ({ onOpenContact }) => {
           <div>
             <h1 className="font-serif leading-[0.95] tracking-[-0.02em] text-[13vw] sm:text-[10vw] md:text-[88px] lg:text-[104px]">
               <motion.span initial={{ opacity: 0, y: 30 }} animate={{ opacity: 1, y: 0 }} transition={{ duration: 0.9, delay: 0.15, ease: [0.22, 1, 0.36, 1] }} className="block">
-                Strategic Finance,
+                Institutional-grade
               </motion.span>
               <motion.span initial={{ opacity: 0, y: 30 }} animate={{ opacity: 1, y: 0 }} transition={{ duration: 0.9, delay: 0.28, ease: [0.22, 1, 0.36, 1] }} className="block">
-                built with <span className="gold-gradient-text italic">precision</span>
+                <span className="gold-gradient-text italic">financial intelligence</span>
               </motion.span>
               <motion.span initial={{ opacity: 0, y: 30 }} animate={{ opacity: 1, y: 0 }} transition={{ duration: 0.9, delay: 0.42, ease: [0.22, 1, 0.36, 1] }} className="block text-neutral-500">
-                and AI leverage.
+                — built to defend.
               </motion.span>
             </h1>
-            <motion.p initial={{ opacity: 0 }} animate={{ opacity: 1 }} transition={{ duration: 0.8, delay: 0.7 }} className="mt-10 max-w-xl text-[15px] md:text-[16px] text-neutral-400 leading-relaxed">
+
+            {/* Expertise chips */}
+            <motion.div initial={{ opacity: 0, y: 12 }} animate={{ opacity: 1, y: 0 }} transition={{ duration: 0.8, delay: 0.55 }} className="mt-8 flex flex-wrap gap-1.5">
+              {chips.map((c, i) => (
+                <span key={c} className={`text-[11.5px] uppercase tracking-[0.18em] px-2.5 py-1 rounded-full border ${i === 0 ? 'text-amber-200 bg-amber-400/[0.08] border-amber-400/25' : 'text-neutral-300 bg-white/[0.03] border-white/10'}`}>
+                  {c}
+                </span>
+              ))}
+            </motion.div>
+
+            <motion.p initial={{ opacity: 0 }} animate={{ opacity: 1 }} transition={{ duration: 0.8, delay: 0.7 }} className="mt-8 max-w-xl text-[15px] md:text-[16px] text-neutral-400 leading-relaxed">
               I&apos;m <span className="text-neutral-100">{owner?.name}</span>. {owner?.tagline}
             </motion.p>
+
             <motion.div initial={{ opacity: 0, y: 12 }} animate={{ opacity: 1, y: 0 }} transition={{ duration: 0.8, delay: 0.85 }} className="mt-10 flex flex-wrap items-center gap-3">
-              <MagneticButton onClick={() => document.getElementById('work')?.scrollIntoView({ behavior: 'smooth' })} className="group inline-flex items-center gap-2 rounded-full bg-gradient-to-b from-amber-300 to-amber-500 text-neutral-900 font-medium px-5 py-2.5 text-sm shadow-lg shadow-amber-500/20 hover:shadow-amber-500/40 transition">
-                View Selected Work
+              <MagneticButton onClick={() => document.getElementById('transactions')?.scrollIntoView({ behavior: 'smooth' })} className="group inline-flex items-center gap-2 rounded-full bg-gradient-to-b from-amber-300 to-amber-500 text-neutral-900 font-medium px-5 py-2.5 text-sm shadow-lg shadow-amber-500/20 hover:shadow-amber-500/40 transition">
+                View Selected Transactions
                 <ArrowRight className="h-4 w-4 transition-transform group-hover:translate-x-0.5" />
               </MagneticButton>
               {owner?.resumeUrl ? (
@@ -169,18 +228,21 @@ const Hero = ({ onOpenContact }) => {
                   <Download className="h-4 w-4" /> Download Resume
                 </MagneticButton>
               ) : (
-                <MagneticButton onClick={() => alert('Upload your resume in Admin → Content → Owner → Resume URL.')} className="inline-flex items-center gap-2 rounded-full glass px-5 py-2.5 text-sm text-neutral-200 hover:bg-white/[0.08] transition">
+                <MagneticButton onClick={() => alert('Set Resume URL in Admin → Content → Owner.')} className="inline-flex items-center gap-2 rounded-full glass px-5 py-2.5 text-sm text-neutral-200 hover:bg-white/[0.08] transition">
                   <Download className="h-4 w-4" /> Download Resume
                 </MagneticButton>
               )}
               <MagneticButton onClick={onOpenContact} className="inline-flex items-center gap-2 rounded-full px-5 py-2.5 text-sm text-neutral-300 hover:text-white transition border border-white/10 hover:border-white/20">
-                <Mail className="h-4 w-4" /> Contact
+                <Mail className="h-4 w-4" /> Schedule Discussion
               </MagneticButton>
             </motion.div>
+
             <motion.div initial={{ opacity: 0, y: 20 }} animate={{ opacity: 1, y: 0 }} transition={{ duration: 0.9, delay: 1.0 }} className="mt-16 grid grid-cols-2 md:grid-cols-4 gap-6 max-w-3xl">
               {(owner?.metrics || []).map((m) => (
                 <div key={m.label} className="border-l border-white/10 pl-4">
-                  <div className="text-2xl md:text-3xl font-serif tracking-tight">{m.value}</div>
+                  <div className="text-2xl md:text-3xl font-serif tracking-tight">
+                    <CountUp raw={m.value} />
+                  </div>
                   <div className="text-[11px] uppercase tracking-widest text-neutral-500 mt-1">{m.label}</div>
                 </div>
               ))}
@@ -371,7 +433,7 @@ const Projects = ({ recruiterMode, onOpenProject }) => {
       <div className="max-w-7xl mx-auto px-6 md:px-10">
         <div className="flex items-end justify-between flex-wrap gap-6 mb-10">
           <div>
-            <SectionKicker num="03">Selected work</SectionKicker>
+            <SectionKicker num="04">Selected work</SectionKicker>
             <RevealText delay={0.05}>
               <h2 className="mt-4 font-serif text-[42px] md:text-[64px] leading-[1.02] tracking-[-0.02em]">
                 Case studies, <span className="text-neutral-500">not screenshots.</span>
@@ -473,7 +535,7 @@ const CaseStudyDialog = ({ project, open, onClose, onOpenAnother }) => {
           </div>
           <div className="mt-10 grid grid-cols-1 md:grid-cols-3 gap-8">
             <div>
-              <div className="text-[11px] uppercase tracking-widest text-neutral-500">Business problem</div>
+              <div className="text-[11px] uppercase tracking-widest text-neutral-500">Situation &amp; objective</div>
               <p className="mt-3 text-[14px] text-neutral-300 leading-relaxed">{project.problem}</p>
             </div>
             <div>
@@ -485,7 +547,7 @@ const CaseStudyDialog = ({ project, open, onClose, onOpenAnother }) => {
               </ul>
             </div>
             <div>
-              <div className="text-[11px] uppercase tracking-widest text-neutral-500">Tools</div>
+              <div className="text-[11px] uppercase tracking-widest text-neutral-500">Tools &amp; platforms</div>
               <div className="mt-3 flex flex-wrap gap-1.5">
                 {(project.tools || []).map((t) => (
                   <span key={t} className="text-[12px] px-2.5 py-1 rounded-full bg-white/5 border border-white/10">{t}</span>
@@ -494,7 +556,7 @@ const CaseStudyDialog = ({ project, open, onClose, onOpenAnother }) => {
             </div>
           </div>
           <div className="mt-10">
-            <div className="text-[11px] uppercase tracking-widest text-neutral-500">Approach</div>
+            <div className="text-[11px] uppercase tracking-widest text-neutral-500">Methodology &amp; analysis</div>
             <ol className="mt-4 space-y-3">
               {(project.approach || []).map((a, i) => (
                 <li key={i} className="flex gap-4">
@@ -505,7 +567,7 @@ const CaseStudyDialog = ({ project, open, onClose, onOpenAnother }) => {
             </ol>
           </div>
           <div className="mt-10 p-6 rounded-2xl bg-white/[0.02] border border-white/5">
-            <div className="text-[11px] uppercase tracking-widest text-neutral-500">Key learning</div>
+            <div className="text-[11px] uppercase tracking-widest text-neutral-500">Key insight</div>
             <p className="mt-3 font-serif text-2xl leading-snug italic">&ldquo;{project.learnings}&rdquo;</p>
           </div>
           {attachedFiles.length > 0 && (
@@ -582,7 +644,7 @@ const SkillsSection = () => {
   return (
     <section id="skills" className="relative py-24 md:py-32 border-t border-white/5">
       <div className="max-w-7xl mx-auto px-6 md:px-10">
-        <SectionKicker num="04">The stack</SectionKicker>
+        <SectionKicker num="05">The stack</SectionKicker>
         <RevealText delay={0.05}>
           <h2 className="mt-4 font-serif text-[42px] md:text-[64px] leading-[1.02] tracking-[-0.02em]">
             Skills. <span className="text-neutral-500">No progress bars.</span>
@@ -614,7 +676,7 @@ const ExperienceSection = () => {
   return (
     <section id="experience" className="relative py-24 md:py-32 border-t border-white/5">
       <div className="max-w-6xl mx-auto px-6 md:px-10">
-        <SectionKicker num="05">Experience</SectionKicker>
+        <SectionKicker num="06">Experience</SectionKicker>
         <RevealText delay={0.05}>
           <h2 className="mt-4 font-serif text-[42px] md:text-[64px] leading-[1.02] tracking-[-0.02em]">
             Where I&apos;ve built. <span className="text-neutral-500">A story in chapters.</span>
@@ -743,7 +805,7 @@ const ContactSection = ({ onOpenContact }) => {
           <div className="absolute inset-0 bg-gradient-to-br from-amber-500/10 via-transparent to-violet-500/10" />
           <div className="absolute inset-0 grid-bg opacity-40" />
           <div className="relative p-10 md:p-20">
-            <SectionKicker num="06">Contact</SectionKicker>
+            <SectionKicker num="08">Contact</SectionKicker>
             <RevealText delay={0.05}>
               <h2 className="mt-6 font-serif text-[48px] md:text-[88px] leading-[0.95] tracking-[-0.02em] max-w-4xl">
                 Let&apos;s build the <span className="gold-gradient-text italic">next chapter</span> together.
@@ -906,6 +968,148 @@ const ScrollBar = () => {
   return (<motion.div style={{ scaleX }} className="fixed top-0 left-0 right-0 h-[2px] bg-gradient-to-r from-amber-400 via-amber-300 to-amber-500 origin-left z-50" />)
 }
 
+/* ------------------- Selected Transactions (Tombstones) ------------------- */
+
+const typeBadgeClass = (t) => {
+  const map = {
+    'IPO': 'bg-amber-400/10 text-amber-200 border-amber-400/25',
+    'Valuation': 'bg-violet-400/10 text-violet-200 border-violet-400/25',
+    'M&A · Sell-Side': 'bg-rose-400/10 text-rose-200 border-rose-400/25',
+    'M&A · Buy-Side': 'bg-rose-400/10 text-rose-200 border-rose-400/25',
+    'LBO · Buy-Side': 'bg-orange-400/10 text-orange-200 border-orange-400/25',
+    'Corporate Strategy': 'bg-teal-400/10 text-teal-200 border-teal-400/25',
+    'Corporate Development': 'bg-emerald-400/10 text-emerald-200 border-emerald-400/25',
+    'Market Research': 'bg-fuchsia-400/10 text-fuchsia-200 border-fuchsia-400/25',
+    'Operating Model': 'bg-sky-400/10 text-sky-200 border-sky-400/25',
+    'AI Workflow': 'bg-cyan-400/10 text-cyan-200 border-cyan-400/25',
+    'Valuation · Growth Equity': 'bg-violet-400/10 text-violet-200 border-violet-400/25',
+  }
+  return map[t] || 'bg-white/5 text-neutral-300 border-white/10'
+}
+
+const Tombstone = ({ t, onOpenProject, projects }) => {
+  const linked = t.projectId ? (projects || []).find((p) => p.id === t.projectId) : null
+  const inner = (
+    <>
+      <div className="flex items-start justify-between gap-3">
+        <div className="text-[10px] font-mono uppercase tracking-widest text-neutral-500">{t.dealNumber} · {t.year}</div>
+        <div className={`text-[10px] uppercase tracking-widest px-2 py-0.5 rounded-full border ${typeBadgeClass(t.type)}`}>{t.type}</div>
+      </div>
+      <div className="mt-6 mb-1 text-center">
+        <div className="font-serif text-2xl md:text-[26px] leading-tight tracking-tight">{t.target}</div>
+        <div className="mt-2 text-[12.5px] text-neutral-400 max-w-[26ch] mx-auto leading-snug">{t.subtitle}</div>
+      </div>
+      <div className="mt-5 flex items-center justify-center gap-2 text-[10px] uppercase tracking-widest text-neutral-500">
+        <span className="h-px w-6 bg-neutral-700" />
+        <span>Transaction summary</span>
+        <span className="h-px w-6 bg-neutral-700" />
+      </div>
+      <div className="mt-3 grid grid-cols-2 gap-x-4 gap-y-2 text-[12px]">
+        <div><div className="text-[10px] uppercase tracking-widest text-neutral-500">Sector</div><div className="text-neutral-200 mt-0.5">{t.sector}</div></div>
+        <div><div className="text-[10px] uppercase tracking-widest text-neutral-500">Size / metric</div><div className="text-amber-200 font-mono mt-0.5">{t.size}</div></div>
+        <div className="col-span-2"><div className="text-[10px] uppercase tracking-widest text-neutral-500">Role</div><div className="text-neutral-200 mt-0.5">{t.role}</div></div>
+      </div>
+      <div className="mt-4 pt-3 border-t border-white/5 text-[12px] text-neutral-300 leading-relaxed">{t.outcome}</div>
+      {(t.tools || []).length > 0 && (
+        <div className="mt-3 flex flex-wrap gap-1">
+          {t.tools.map((tool) => (<span key={tool} className="text-[10px] px-2 py-0.5 rounded-full bg-white/[0.03] border border-white/10 text-neutral-400">{tool}</span>))}
+        </div>
+      )}
+      {linked && (
+        <div className="mt-4 flex items-center gap-1.5 text-[11px] text-amber-300/90 group-hover:text-amber-200 transition">
+          <span>View full case study</span>
+          <ArrowUpRight className="h-3 w-3" />
+        </div>
+      )}
+    </>
+  )
+  const cls = 'group relative p-6 rounded-2xl bg-neutral-950 border border-white/[0.06] hover:border-amber-400/30 transition-all shine-border overflow-hidden text-left w-full h-full'
+  return linked ? (
+    <motion.button whileHover={{ y: -3 }} transition={{ duration: 0.3 }} onClick={() => onOpenProject(linked)} className={cls}>{inner}</motion.button>
+  ) : (
+    <motion.div whileHover={{ y: -3 }} transition={{ duration: 0.3 }} className={cls}>{inner}</motion.div>
+  )
+}
+
+const SelectedTransactions = ({ onOpenProject }) => {
+  const { transactions, projects } = useSite()
+  const list = transactions || []
+  if (list.length === 0) return null
+  return (
+    <section id="transactions" className="relative py-24 md:py-32 border-t border-white/5">
+      <div className="max-w-7xl mx-auto px-6 md:px-10">
+        <div className="flex items-end justify-between flex-wrap gap-6 mb-10">
+          <div>
+            <SectionKicker num="03">Selected transactions</SectionKicker>
+            <RevealText delay={0.05}>
+              <h2 className="mt-4 font-serif text-[42px] md:text-[64px] leading-[1.02] tracking-[-0.02em]">
+                Deal experience. <span className="text-neutral-500">A public credentials page.</span>
+              </h2>
+            </RevealText>
+            <RevealText delay={0.15}>
+              <p className="mt-4 max-w-2xl text-[14px] text-neutral-400">
+                A tombstone-style summary of representative transactions and strategic engagements. Confidential clients are anonymised; every mandate below has a corresponding artefact — model, memo, deck — available on request.
+              </p>
+            </RevealText>
+          </div>
+          <div className="text-[11px] uppercase tracking-widest text-neutral-500">{list.length} representative mandates</div>
+        </div>
+        <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-4">
+          {list.map((t, i) => (
+            <RevealText key={t.id} delay={0.05 + Math.min(i, 6) * 0.05}>
+              <Tombstone t={t} projects={projects} onOpenProject={onOpenProject} />
+            </RevealText>
+          ))}
+        </div>
+      </div>
+    </section>
+  )
+}
+
+/* ------------------- Aspirational Firms (credentials wall) ------------------- */
+
+const AspirationalFirms = () => {
+  const { aspirations } = useSite()
+  const groups = aspirations || []
+  if (groups.length === 0) return null
+  return (
+    <section className="relative py-24 md:py-32 border-t border-white/5">
+      <div className="max-w-7xl mx-auto px-6 md:px-10">
+        <SectionKicker num="07">Ambition</SectionKicker>
+        <RevealText delay={0.05}>
+          <h2 className="mt-4 font-serif text-[42px] md:text-[64px] leading-[1.02] tracking-[-0.02em]">
+            The firms I hold my work to. <span className="text-neutral-500">The bar they set is the bar I set.</span>
+          </h2>
+        </RevealText>
+        <RevealText delay={0.15}>
+          <div className="mt-12 relative rounded-2xl overflow-hidden shine-border">
+            <div className="absolute inset-0 bg-gradient-to-br from-white/[0.02] via-transparent to-amber-500/[0.03]" />
+            <div className="relative p-6 md:p-10 grid grid-cols-1 md:grid-cols-2 lg:grid-cols-4 gap-6 md:gap-10">
+              {groups.map((g) => (
+                <div key={g.group}>
+                  <div className="text-[10px] uppercase tracking-[0.22em] text-amber-300/80 pb-3 mb-3 border-b border-white/10">
+                    {g.group}
+                  </div>
+                  <ul className="space-y-2.5">
+                    {g.firms.map((f) => (
+                      <li key={f} className="font-serif text-[17px] text-neutral-200/85 tracking-tight hover:text-white transition">
+                        {f}
+                      </li>
+                    ))}
+                  </ul>
+                </div>
+              ))}
+            </div>
+            <div className="relative px-6 md:px-10 pb-6 pt-2 text-[11px] text-neutral-500 border-t border-white/5">
+              Aspirational credentials wall · Compiled June 2025 · Grayscale by design
+            </div>
+          </div>
+        </RevealText>
+      </div>
+    </section>
+  )
+}
+
 /* ============================== APP ============================== */
 
 function App() {
@@ -941,9 +1145,11 @@ function App() {
         {recruiterMode && <RecruiterSnapshot onOpenProject={openProject} onOpenContact={() => setContactOpen(true)} />}
         <Marquee />
         {!recruiterMode && <Chapters />}
+        <SelectedTransactions onOpenProject={openProject} />
         <Projects recruiterMode={recruiterMode} onOpenProject={openProject} />
         {!recruiterMode && <SkillsSection />}
         <ExperienceSection />
+        {!recruiterMode && <AspirationalFirms />}
         <ContactSection onOpenContact={() => setContactOpen(true)} />
         <Footer />
         <CommandPalette open={cmdOpen} setOpen={setCmdOpen} onOpenProject={openProject} onOpenContact={() => setContactOpen(true)} setRecruiterMode={setRecruiterMode} recruiterMode={recruiterMode} />
