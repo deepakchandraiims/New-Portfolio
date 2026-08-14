@@ -3,11 +3,10 @@
 import { useEffect, useMemo, useRef, useState, createContext, useContext } from 'react'
 import { motion, useScroll, useTransform, useSpring } from 'framer-motion'
 import {
-  ArrowUpRight, ArrowRight, Download, Mail, Linkedin,
-  Search, Sparkles, Clock, TrendingUp, Target, Layers, Zap,
-  FileText, BarChart3, LineChart, Brain,
-  Briefcase, MapPin, Calendar, Check, Circle,
-  Paperclip, Download as DownloadIcon, Eye,
+  ArrowRight, ArrowUpRight, Download, Mail, Menu, X, Circle,
+  BarChart3, Building2, PieChart, Handshake, TrendingUp, BookOpen, Landmark, Target,
+  Clock, Check, Sparkles, Linkedin, Github, Search, Calendar, MapPin, Briefcase,
+  LineChart, Brain, Layers, Paperclip, Download as DownloadIcon, Eye, Zap, FileText,
 } from 'lucide-react'
 import { Button } from '@/components/ui/button'
 import { Switch } from '@/components/ui/switch'
@@ -24,19 +23,20 @@ const PORTRAIT = 'https://images.unsplash.com/photo-1519085360753-af0119f7cbe7?c
 const SiteContext = createContext(SEED_CONTENT)
 const useSite = () => useContext(SiteContext) || SEED_CONTENT
 
-/* ------------------------- Small building blocks ------------------------- */
+/* ============================================================== */
+/*                        SHARED PRIMITIVES                        */
+/* ============================================================== */
 
-const SectionKicker = ({ children, num }) => (
-  <div className="flex items-center gap-3 text-[11px] uppercase tracking-[0.22em] text-neutral-400">
-    <span className="text-amber-400/80 font-mono">{num}</span>
-    <span className="h-px w-8 bg-neutral-700" />
+const Kicker = ({ children }) => (
+  <div className="inline-flex items-center gap-2 text-[11px] uppercase tracking-[0.22em] text-slate-500">
+    <span className="h-px w-8 bg-slate-300" />
     <span>{children}</span>
   </div>
 )
 
-const RevealText = ({ children, className = '', delay = 0 }) => (
+const Reveal = ({ children, delay = 0, y = 24, className = '' }) => (
   <motion.div
-    initial={{ opacity: 0, y: 24 }}
+    initial={{ opacity: 0, y }}
     whileInView={{ opacity: 1, y: 0 }}
     viewport={{ once: true, margin: '-80px' }}
     transition={{ duration: 0.7, delay, ease: [0.22, 1, 0.36, 1] }}
@@ -46,30 +46,6 @@ const RevealText = ({ children, className = '', delay = 0 }) => (
   </motion.div>
 )
 
-const MagneticButton = ({ children, className = '', ...props }) => {
-  const ref = useRef(null)
-  const [pos, setPos] = useState({ x: 0, y: 0 })
-  const onMove = (e) => {
-    const r = ref.current?.getBoundingClientRect()
-    if (!r) return
-    setPos({ x: (e.clientX - r.left - r.width / 2) * 0.15, y: (e.clientY - r.top - r.height / 2) * 0.2 })
-  }
-  return (
-    <motion.button
-      ref={ref}
-      onMouseMove={onMove}
-      onMouseLeave={() => setPos({ x: 0, y: 0 })}
-      animate={{ x: pos.x, y: pos.y }}
-      transition={{ type: 'spring', stiffness: 200, damping: 15 }}
-      className={className}
-      {...props}
-    >
-      {children}
-    </motion.button>
-  )
-}
-
-// Parse "$4.8B+" → { prefix:'$', number:4.8, suffix:'B+', decimals:1 }
 const parseMetric = (str) => {
   const m = String(str ?? '').match(/^([^\d.-]*)([\d.,]+)(.*)$/)
   if (!m) return { prefix: '', number: 0, suffix: String(str ?? ''), decimals: 0 }
@@ -78,7 +54,6 @@ const parseMetric = (str) => {
   return { prefix: m[1], number: parseFloat(numStr), suffix: m[3], decimals: Math.min(decimals, 2) }
 }
 
-// Animate a number from 0 → target when scrolled into view
 const CountUp = ({ raw, duration = 1600, className = '' }) => {
   const ref = useRef(null)
   const [val, setVal] = useState(0)
@@ -86,7 +61,6 @@ const CountUp = ({ raw, duration = 1600, className = '' }) => {
   const parsed = useMemo(() => parseMetric(raw), [raw])
   useEffect(() => {
     if (!ref.current || done) return
-    const el = ref.current
     const io = new IntersectionObserver(([entry]) => {
       if (entry.isIntersecting) {
         setDone(true)
@@ -103,7 +77,7 @@ const CountUp = ({ raw, duration = 1600, className = '' }) => {
         io.disconnect()
       }
     }, { threshold: 0.4 })
-    io.observe(el)
+    io.observe(ref.current)
     return () => io.disconnect()
   }, [parsed.number, duration, done])
   const display = parsed.decimals ? val.toFixed(parsed.decimals) : Math.round(val).toLocaleString()
@@ -116,465 +90,621 @@ const CountUp = ({ raw, duration = 1600, className = '' }) => {
   )
 }
 
-/* --------------------------- Nav --------------------------- */
+/* ============================================================== */
+/*                             NAV                                 */
+/* ============================================================== */
 
-const Nav = ({ recruiterMode, setRecruiterMode, onOpenSearch }) => {
+const NAV_LINKS = [
+  { href: '#top', label: 'Home' },
+  { href: '#story', label: 'About' },
+  { href: '#work', label: 'Projects' },
+  { href: '#transactions', label: 'Transactions' },
+  { href: '#lab', label: 'Investment Lab' },
+  { href: '#experience', label: 'Experience' },
+  { href: '#contact', label: 'Contact' },
+]
+
+const Nav = ({ onOpenContact, onOpenSearch, recruiterMode, setRecruiterMode }) => {
   const { owner } = useSite()
   const [scrolled, setScrolled] = useState(false)
+  const [menuOpen, setMenuOpen] = useState(false)
   useEffect(() => {
-    const on = () => setScrolled(window.scrollY > 20)
-    on()
-    window.addEventListener('scroll', on)
-    return () => window.removeEventListener('scroll', on)
+    const on = () => setScrolled(window.scrollY > 24)
+    on(); window.addEventListener('scroll', on); return () => window.removeEventListener('scroll', on)
   }, [])
-  const initials = (owner?.name || 'AM').split(/\s+/).map((s) => s[0]).slice(0, 2).join('').toUpperCase()
-  const links = [
-    { href: '#work', label: 'Work' },
-    { href: '#chapters', label: 'About' },
-    { href: '#skills', label: 'Skills' },
-    { href: '#experience', label: 'Experience' },
-    { href: '#contact', label: 'Contact' },
-  ]
+  const initials = (owner?.name || 'D').split(/\s+/).map((s) => s[0]).slice(0, 2).join('').toUpperCase()
   return (
-    <div className="fixed top-0 inset-x-0 z-40 flex justify-center px-4 pt-4">
-      <motion.nav
-        initial={{ y: -30, opacity: 0 }}
-        animate={{ y: 0, opacity: 1 }}
-        transition={{ duration: 0.6, ease: [0.22, 1, 0.36, 1] }}
-        className={`glass rounded-full px-3 py-2 flex items-center gap-1 transition-all ${scrolled ? 'shadow-2xl shadow-black/40' : ''}`}
-      >
-        <a href="#top" className="flex items-center gap-2 px-3 py-1.5 rounded-full hover:bg-white/5 transition">
-          <div className="h-6 w-6 rounded-md bg-gradient-to-br from-amber-300 to-amber-600 flex items-center justify-center shadow-lg shadow-amber-500/20">
-            <span className="text-[10px] font-bold text-neutral-900">{initials}</span>
+    <header className={`fixed top-0 inset-x-0 z-50 transition-all duration-300 ${scrolled ? 'glass-strong border-b border-slate-200/70' : 'bg-transparent'}`}>
+      <div className="max-w-[1400px] mx-auto px-6 md:px-10 h-16 flex items-center justify-between gap-4">
+        {/* Left: logo + name */}
+        <a href="#top" className="flex items-center gap-3 group">
+          <div className="h-9 w-9 rounded-lg bg-slate-900 text-white flex items-center justify-center shadow-sm">
+            <span className="text-[13px] font-semibold tracking-tight">{initials}</span>
           </div>
-          <span className="text-sm font-medium tracking-tight hidden sm:inline">{owner?.name}</span>
+          <div className="hidden sm:block leading-tight">
+            <div className="text-[14px] font-semibold tracking-tight text-slate-900 uppercase">{owner?.name}</div>
+            <div className="text-[10.5px] text-slate-500">{owner?.role?.split('·')?.slice(0, 3)?.join(' · ')}</div>
+          </div>
         </a>
-        <div className="hidden md:flex items-center px-1">
-          {links.map((l) => (
-            <a key={l.href} href={l.href} className="px-3 py-1.5 text-[13px] text-neutral-300 hover:text-white transition rounded-full hover:bg-white/5">
+
+        {/* Center: nav */}
+        <nav className="hidden lg:flex items-center gap-0.5">
+          {NAV_LINKS.map((l) => (
+            <a key={l.href} href={l.href} className="px-3 py-1.5 text-[13px] text-slate-600 hover:text-blue-600 transition rounded-md">
               {l.label}
             </a>
           ))}
+        </nav>
+
+        {/* Right: actions */}
+        <div className="flex items-center gap-2">
+          {owner?.resumeUrl ? (
+            <a href={owner.resumeUrl} target="_blank" rel="noreferrer" className="hidden sm:inline-flex items-center gap-1.5 h-9 px-3.5 rounded-md text-[13px] text-slate-700 border border-slate-200 hover:bg-slate-50 transition">
+              <Download className="h-3.5 w-3.5" /> Resume
+            </a>
+          ) : (
+            <button onClick={() => alert('Set Resume URL in Admin → Content → Owner.')} className="hidden sm:inline-flex items-center gap-1.5 h-9 px-3.5 rounded-md text-[13px] text-slate-700 border border-slate-200 hover:bg-slate-50 transition">
+              <Download className="h-3.5 w-3.5" /> Resume
+            </button>
+          )}
+          <button onClick={onOpenContact} className="inline-flex items-center gap-1.5 h-9 px-4 rounded-md text-[13px] font-medium text-white bg-blue-600 hover:bg-blue-700 shadow-sm shadow-blue-600/20 transition">
+            Let&apos;s Talk
+          </button>
+          <button onClick={() => setMenuOpen((v) => !v)} className="lg:hidden h-9 w-9 rounded-md border border-slate-200 flex items-center justify-center text-slate-700 hover:bg-slate-50">
+            {menuOpen ? <X className="h-4 w-4" /> : <Menu className="h-4 w-4" />}
+          </button>
         </div>
-        <button onClick={onOpenSearch} className="ml-1 flex items-center gap-2 px-3 py-1.5 text-[12px] text-neutral-400 hover:text-white bg-white/5 hover:bg-white/10 rounded-full border border-white/5 transition">
-          <Search className="h-3.5 w-3.5" />
-          <span className="hidden sm:inline">Search</span>
-          <kbd className="hidden sm:inline text-[10px] font-mono text-neutral-500 border border-white/10 rounded px-1.5 py-0.5">⌘K</kbd>
-        </button>
-        <div className="ml-1 flex items-center gap-2 pl-2 pr-2 h-9 border-l border-white/5">
-          <label className="flex items-center gap-2 cursor-pointer group" title="Recruiter Mode: 60-second scannable view">
-            <Sparkles className={`h-3.5 w-3.5 transition ${recruiterMode ? 'text-amber-400' : 'text-neutral-500 group-hover:text-neutral-300'}`} />
-            <span className={`text-[12px] hidden lg:inline transition ${recruiterMode ? 'text-amber-300' : 'text-neutral-400 group-hover:text-neutral-200'}`}>Recruiter</span>
-            <Switch checked={recruiterMode} onCheckedChange={setRecruiterMode} className="data-[state=checked]:bg-amber-500" />
-          </label>
+      </div>
+      {menuOpen && (
+        <div className="lg:hidden border-t border-slate-200 bg-white/95 backdrop-blur">
+          <nav className="max-w-[1400px] mx-auto px-6 py-3 grid grid-cols-2 gap-1">
+            {NAV_LINKS.map((l) => (
+              <a key={l.href} href={l.href} onClick={() => setMenuOpen(false)} className="px-3 py-2 text-[13px] text-slate-700 rounded-md hover:bg-slate-50">
+                {l.label}
+              </a>
+            ))}
+          </nav>
         </div>
-      </motion.nav>
+      )}
+    </header>
+  )
+}
+
+/* ============================================================== */
+/*                     ORBITAL FINANCE SYSTEM                       */
+/* ============================================================== */
+
+const ORBIT_NODES = [
+  { key: 'valuation',           label: 'VALUATION',          hint: 'DCF · Comps · Precedents', Icon: BarChart3, angle: 90 },
+  { key: 'investment-banking',  label: 'INVESTMENT BANKING', hint: 'M&A · ECM · DCM',           Icon: Building2, angle: 45 },
+  { key: 'private-equity',      label: 'PRIVATE EQUITY',     hint: 'LBO · Returns · Capital',   Icon: PieChart,  angle: -45 },
+  { key: 'ma',                  label: 'M&A',                hint: 'Deal Strategy',             Icon: Handshake, angle: -90 },
+  { key: 'financial-modeling',  label: 'FINANCIAL MODELING', hint: '3-Statement · DCF · LBO',   Icon: TrendingUp,angle: -135 },
+  { key: 'research',            label: 'RESEARCH',           hint: 'Sector · Industry · Deal',  Icon: BookOpen,  angle: 180 },
+  { key: 'capital-markets',     label: 'CAPITAL MARKETS',    hint: 'IPO · Bonds · Structured',  Icon: Landmark,  angle: 135 },
+  { key: 'strategy',            label: 'STRATEGY',           hint: 'Corp Dev · Where-to-play',  Icon: Target,    angle: 0 },
+]
+
+// Positions node at given angle & radius from center, keeps content upright when parent rotates.
+const OrbitNode = ({ node, radius, counterClass }) => {
+  const rad = (node.angle * Math.PI) / 180
+  const x = Math.cos(rad) * radius
+  const y = Math.sin(rad) * radius
+  return (
+    <div
+      className="absolute left-1/2 top-1/2"
+      style={{ transform: `translate(calc(-50% + ${x}px), calc(-50% + ${y}px))` }}
+    >
+      <div className={counterClass}>
+        <div className="group flex flex-col items-center gap-1.5 cursor-default">
+          <div className="relative h-14 w-14 md:h-16 md:w-16 rounded-full glass-strong flex items-center justify-center transition-transform group-hover:scale-110 group-hover:-translate-y-0.5">
+            <div className="absolute inset-0 rounded-full ring-1 ring-blue-500/10 group-hover:ring-blue-500/30 transition" />
+            <div className="absolute -inset-1 rounded-full bg-blue-500/0 group-hover:bg-blue-500/10 blur-md transition" />
+            <node.Icon className="h-5 w-5 md:h-6 md:w-6 text-blue-600" />
+          </div>
+          <div className="text-[9px] md:text-[10px] font-semibold tracking-[0.14em] text-slate-700 whitespace-nowrap">
+            {node.label}
+          </div>
+          <div className="absolute top-full mt-1 opacity-0 group-hover:opacity-100 transition text-[9px] tracking-wide text-blue-600 whitespace-nowrap">
+            {node.hint}
+          </div>
+        </div>
+      </div>
     </div>
   )
 }
 
-/* ------------------------------ HERO ------------------------------ */
+const OrbitalHero = () => {
+  const { owner } = useSite()
+  const wrapRef = useRef(null)
+  const [tilt, setTilt] = useState({ x: 0, y: 0 })
+
+  // Cursor parallax — subtle
+  useEffect(() => {
+    const el = wrapRef.current
+    if (!el) return
+    const onMove = (e) => {
+      const r = el.getBoundingClientRect()
+      const cx = r.left + r.width / 2
+      const cy = r.top + r.height / 2
+      const dx = (e.clientX - cx) / r.width
+      const dy = (e.clientY - cy) / r.height
+      setTilt({ x: dx * 8, y: dy * 8 })
+    }
+    const onLeave = () => setTilt({ x: 0, y: 0 })
+    window.addEventListener('mousemove', onMove)
+    el.addEventListener('mouseleave', onLeave)
+    return () => { window.removeEventListener('mousemove', onMove); el.removeEventListener('mouseleave', onLeave) }
+  }, [])
+
+  const inner = ORBIT_NODES.slice(0, 4)
+  const outer = ORBIT_NODES.slice(4)
+
+  return (
+    <motion.div
+      ref={wrapRef}
+      initial={{ opacity: 0, scale: 0.95 }}
+      animate={{ opacity: 1, scale: 1 }}
+      transition={{ duration: 1.1, delay: 0.3, ease: [0.22, 1, 0.36, 1] }}
+      className="relative w-full aspect-square max-w-[620px] mx-auto"
+      style={{ transform: `translate3d(${tilt.x}px, ${tilt.y}px, 0)`, transition: 'transform 300ms ease-out' }}
+    >
+      {/* Base radial glow */}
+      <div className="absolute inset-8 rounded-full bg-blue-500/[0.06] blur-3xl" />
+      <div className="absolute inset-16 rounded-full bg-blue-500/[0.05] blur-2xl animate-energy" />
+
+      {/* Orbit ring 1 (outer, main) */}
+      <motion.div
+        initial={{ opacity: 0, scale: 0.9 }}
+        animate={{ opacity: 1, scale: 1 }}
+        transition={{ duration: 1.0, delay: 0.6 }}
+        className="absolute inset-0 orbit-ring"
+      />
+      {/* Orbit ring 2 (inner) */}
+      <motion.div
+        initial={{ opacity: 0, scale: 0.85 }}
+        animate={{ opacity: 1, scale: 1 }}
+        transition={{ duration: 1.0, delay: 0.7 }}
+        className="absolute inset-[15%] orbit-ring opacity-70"
+      />
+      {/* Data orbit (thin ring w/ traveling particles) */}
+      <div className="absolute inset-[7%] rounded-full border border-blue-500/10">
+        <div className="relative w-full h-full animate-orbit-fast">
+          {[0, 60, 120, 180, 240, 300].map((deg) => (
+            <div key={deg} className="absolute left-1/2 top-0 -translate-x-1/2 -translate-y-1/2 h-2 w-2 rounded-full bg-blue-500 shadow-[0_0_10px_rgba(59,130,246,0.7)]"
+              style={{ transform: `rotate(${deg}deg) translateY(calc(-50% - 0.5px)) translateX(0)` }} />
+          ))}
+        </div>
+      </div>
+
+      {/* Energy ring behind portrait */}
+      <div className="absolute left-1/2 top-[62%] -translate-x-1/2 -translate-y-1/2 w-[70%] h-[18%] rounded-[50%] border-2 border-blue-500/25 blur-[1px] animate-energy" />
+      <div className="absolute left-1/2 top-[62%] -translate-x-1/2 -translate-y-1/2 w-[60%] h-[10%] rounded-[50%] border border-blue-400/50" />
+
+      {/* Portrait */}
+      <motion.div
+        initial={{ opacity: 0, y: 20, scale: 0.96 }}
+        animate={{ opacity: 1, y: 0, scale: 1 }}
+        transition={{ duration: 1.0, delay: 0.5, ease: [0.22, 1, 0.36, 1] }}
+        className="absolute left-1/2 top-[48%] -translate-x-1/2 -translate-y-1/2 w-[52%] max-w-[340px] z-20"
+      >
+        <div className="relative">
+          <img
+            src={owner?.portraitUrl || PORTRAIT}
+            alt={owner?.name}
+            className="w-full h-auto aspect-[3/4] object-cover portrait-mask"
+            style={{ objectPosition: `${owner?.portraitFocal?.x ?? 50}% ${owner?.portraitFocal?.y ?? 30}%` }}
+          />
+          <div className="absolute inset-0 pointer-events-none"
+            style={{ boxShadow: '0 40px 80px -20px rgba(37,99,235,0.25), 0 0 60px rgba(37,99,235,0.15)' }} />
+        </div>
+      </motion.div>
+
+      {/* Outer orbit nodes (slower) */}
+      <div className="absolute inset-0 animate-orbit-slow z-30">
+        {outer.map((n, i) => (
+          <motion.div
+            key={n.key}
+            initial={{ opacity: 0, scale: 0.4 }}
+            animate={{ opacity: 1, scale: 1 }}
+            transition={{ duration: 0.5, delay: 0.9 + i * 0.08, ease: [0.22, 1, 0.36, 1] }}
+            className="absolute inset-0"
+          >
+            <OrbitNode node={n} radius={280} counterClass="animate-orbit-counter-slow" />
+          </motion.div>
+        ))}
+      </div>
+
+      {/* Inner orbit nodes (main) */}
+      <div className="absolute inset-0 animate-orbit z-30">
+        {inner.map((n, i) => (
+          <motion.div
+            key={n.key}
+            initial={{ opacity: 0, scale: 0.4 }}
+            animate={{ opacity: 1, scale: 1 }}
+            transition={{ duration: 0.5, delay: 1.1 + i * 0.08, ease: [0.22, 1, 0.36, 1] }}
+            className="absolute inset-0"
+          >
+            <OrbitNode node={n} radius={210} counterClass="animate-orbit-counter" />
+          </motion.div>
+        ))}
+      </div>
+
+      {/* Floating particles */}
+      {[
+        { x: 15, y: 30, dx: 30, dy: -20, delay: 0 },
+        { x: 80, y: 20, dx: -20, dy: 30, delay: 1 },
+        { x: 90, y: 70, dx: -30, dy: -20, delay: 2 },
+        { x: 10, y: 75, dx: 25, dy: -30, delay: 3 },
+        { x: 50, y: 8, dx: 10, dy: 40, delay: 4 },
+      ].map((p, i) => (
+        <div
+          key={i}
+          className="absolute h-1 w-1 rounded-full bg-blue-500/60 animate-particle"
+          style={{
+            left: `${p.x}%`, top: `${p.y}%`,
+            '--dx': `${p.dx}px`, '--dy': `${p.dy}px`,
+            animationDelay: `${p.delay}s`,
+          }}
+        />
+      ))}
+    </motion.div>
+  )
+}
+
+/* ============================================================== */
+/*                             HERO                                 */
+/* ============================================================== */
 
 const Hero = ({ onOpenContact }) => {
   const { owner, expertise } = useSite()
-  const { scrollY } = useScroll()
-  const y = useTransform(scrollY, [0, 500], [0, 120])
-  const opacity = useTransform(scrollY, [0, 400], [1, 0])
-  const chips = expertise || ['Strategic Finance', 'Valuation', 'M&A', 'Investment Banking', 'FP&A', 'Corporate Development', 'AI for Finance']
+  const pill = 'Strategic Finance • M&A • Investment Banking'
+  const trusted = ['Goldman Sachs', 'McKinsey & Company', 'BCG', 'Blackstone', 'EY-Parthenon']
   return (
-    <section id="top" className="relative min-h-[100svh] pt-32 overflow-hidden">
-      <div className="absolute inset-0 noise-bg" />
-      <div className="absolute inset-0 grid-bg opacity-70" />
-      <motion.div style={{ y, opacity }} className="absolute -top-40 left-1/2 -translate-x-1/2 h-[600px] w-[900px] rounded-full bg-amber-500/[0.08] blur-[120px] animate-glow" />
-      <div className="relative z-10 max-w-7xl mx-auto px-6 md:px-10">
-        <motion.div initial={{ opacity: 0, y: 12 }} animate={{ opacity: 1, y: 0 }} transition={{ duration: 0.7, delay: 0.1 }} className="flex items-center gap-2 text-[11px] uppercase tracking-[0.25em] text-neutral-400 mb-8">
-          <span className="h-1.5 w-1.5 rounded-full bg-emerald-400 animate-pulse" />
-          Available for senior roles · {owner?.location}
-        </motion.div>
-        <div className="grid grid-cols-1 lg:grid-cols-[1.5fr_1fr] gap-10 lg:gap-16 items-start">
-          <div>
-            <h1 className="font-serif leading-[0.95] tracking-[-0.02em] text-[13vw] sm:text-[10vw] md:text-[88px] lg:text-[104px]">
-              <motion.span initial={{ opacity: 0, y: 30 }} animate={{ opacity: 1, y: 0 }} transition={{ duration: 0.9, delay: 0.15, ease: [0.22, 1, 0.36, 1] }} className="block">
-                Institutional-grade
-              </motion.span>
-              <motion.span initial={{ opacity: 0, y: 30 }} animate={{ opacity: 1, y: 0 }} transition={{ duration: 0.9, delay: 0.28, ease: [0.22, 1, 0.36, 1] }} className="block">
-                <span className="gold-gradient-text italic">financial intelligence</span>
-              </motion.span>
-              <motion.span initial={{ opacity: 0, y: 30 }} animate={{ opacity: 1, y: 0 }} transition={{ duration: 0.9, delay: 0.42, ease: [0.22, 1, 0.36, 1] }} className="block text-neutral-500">
-                — built to defend.
-              </motion.span>
-            </h1>
-
-            {/* Expertise chips */}
-            <motion.div initial={{ opacity: 0, y: 12 }} animate={{ opacity: 1, y: 0 }} transition={{ duration: 0.8, delay: 0.55 }} className="mt-8 flex flex-wrap gap-1.5">
-              {chips.map((c, i) => (
-                <span key={c} className={`text-[11.5px] uppercase tracking-[0.18em] px-2.5 py-1 rounded-full border ${i === 0 ? 'text-amber-200 bg-amber-400/[0.08] border-amber-400/25' : 'text-neutral-300 bg-white/[0.03] border-white/10'}`}>
-                  {c}
-                </span>
-              ))}
-            </motion.div>
-
-            <motion.p initial={{ opacity: 0 }} animate={{ opacity: 1 }} transition={{ duration: 0.8, delay: 0.7 }} className="mt-8 max-w-xl text-[15px] md:text-[16px] text-neutral-400 leading-relaxed">
-              I&apos;m <span className="text-neutral-100">{owner?.name}</span>. {owner?.tagline}
-            </motion.p>
-
-            <motion.div initial={{ opacity: 0, y: 12 }} animate={{ opacity: 1, y: 0 }} transition={{ duration: 0.8, delay: 0.85 }} className="mt-10 flex flex-wrap items-center gap-3">
-              <MagneticButton onClick={() => document.getElementById('transactions')?.scrollIntoView({ behavior: 'smooth' })} className="group inline-flex items-center gap-2 rounded-full bg-gradient-to-b from-amber-300 to-amber-500 text-neutral-900 font-medium px-5 py-2.5 text-sm shadow-lg shadow-amber-500/20 hover:shadow-amber-500/40 transition">
-                View Selected Transactions
-                <ArrowRight className="h-4 w-4 transition-transform group-hover:translate-x-0.5" />
-              </MagneticButton>
-              {owner?.resumeUrl ? (
-                <MagneticButton onClick={() => window.open(owner.resumeUrl, '_blank')} className="inline-flex items-center gap-2 rounded-full glass px-5 py-2.5 text-sm text-neutral-200 hover:bg-white/[0.08] transition">
-                  <Download className="h-4 w-4" /> Download Resume
-                </MagneticButton>
-              ) : (
-                <MagneticButton onClick={() => alert('Set Resume URL in Admin → Content → Owner.')} className="inline-flex items-center gap-2 rounded-full glass px-5 py-2.5 text-sm text-neutral-200 hover:bg-white/[0.08] transition">
-                  <Download className="h-4 w-4" /> Download Resume
-                </MagneticButton>
-              )}
-              <MagneticButton onClick={onOpenContact} className="inline-flex items-center gap-2 rounded-full px-5 py-2.5 text-sm text-neutral-300 hover:text-white transition border border-white/10 hover:border-white/20">
-                <Mail className="h-4 w-4" /> Schedule Discussion
-              </MagneticButton>
-            </motion.div>
-
-            <motion.div initial={{ opacity: 0, y: 20 }} animate={{ opacity: 1, y: 0 }} transition={{ duration: 0.9, delay: 1.0 }} className="mt-16 grid grid-cols-2 md:grid-cols-4 gap-6 max-w-3xl">
-              {(owner?.metrics || []).map((m) => (
-                <div key={m.label} className="border-l border-white/10 pl-4">
-                  <div className="text-2xl md:text-3xl font-serif tracking-tight">
-                    <CountUp raw={m.value} />
-                  </div>
-                  <div className="text-[11px] uppercase tracking-widest text-neutral-500 mt-1">{m.label}</div>
-                </div>
-              ))}
-            </motion.div>
-          </div>
-          <motion.div initial={{ opacity: 0, scale: 0.96, y: 20 }} animate={{ opacity: 1, scale: 1, y: 0 }} transition={{ duration: 1.1, delay: 0.4, ease: [0.22, 1, 0.36, 1] }} className="relative mx-auto lg:mx-0 w-full max-w-[340px] lg:max-w-none">
-            <div className="relative rounded-2xl overflow-hidden shine-border">
-              <div className="absolute inset-0 bg-gradient-to-t from-black via-black/20 to-transparent z-10" />
-              <img src={owner?.portraitUrl || PORTRAIT} alt={owner?.name} className="w-full h-auto aspect-[3/4] object-cover grayscale-[15%]" />
-              <div className="absolute bottom-4 left-4 right-4 z-20 flex items-end justify-between">
-                <div>
-                  <div className="text-[10px] uppercase tracking-widest text-amber-300/80">Currently</div>
-                  <div className="text-sm text-neutral-100 mt-0.5">{owner?.currentRole || owner?.role}</div>
-                </div>
-                <div className="glass rounded-full px-2.5 py-1 text-[10px] text-neutral-300">v2025.06</div>
-              </div>
+    <section id="top" className="relative pt-24 pb-10 md:pt-28 md:pb-16 overflow-hidden">
+      <div className="absolute inset-0 hero-radial" />
+      <div className="absolute inset-0 subtle-grid" />
+      <div className="relative max-w-[1400px] mx-auto px-6 md:px-10 grid grid-cols-1 lg:grid-cols-[minmax(0,1fr)_minmax(0,1.05fr)] gap-8 lg:gap-12 items-center">
+        {/* Left */}
+        <div>
+          <motion.div initial={{ opacity: 0, y: 12 }} animate={{ opacity: 1, y: 0 }} transition={{ duration: 0.6, delay: 0.1 }}>
+            <div className="inline-flex items-center gap-2 px-3 py-1 rounded-full bg-blue-50 border border-blue-100 text-blue-700 text-[11.5px] font-medium">
+              <span className="h-1.5 w-1.5 rounded-full bg-blue-500" />
+              {pill}
             </div>
-            <div className="absolute -inset-6 -z-10 bg-gradient-to-br from-amber-500/10 via-transparent to-violet-500/10 blur-2xl" />
+          </motion.div>
+
+          <h1 className="mt-6 font-sans font-semibold tracking-tight text-slate-900 text-[44px] sm:text-[52px] md:text-[60px] lg:text-[64px] leading-[1.03]">
+            <motion.span initial={{ opacity: 0, y: 20 }} animate={{ opacity: 1, y: 0 }} transition={{ duration: 0.7, delay: 0.15 }} className="block">
+              I help companies
+            </motion.span>
+            <motion.span initial={{ opacity: 0, y: 20 }} animate={{ opacity: 1, y: 0 }} transition={{ duration: 0.7, delay: 0.28 }} className="block">
+              make better
+            </motion.span>
+            <motion.span initial={{ opacity: 0, y: 20 }} animate={{ opacity: 1, y: 0 }} transition={{ duration: 0.7, delay: 0.42 }} className="block text-blue-600">
+              capital allocation
+            </motion.span>
+            <motion.span initial={{ opacity: 0, y: 20 }} animate={{ opacity: 1, y: 0 }} transition={{ duration: 0.7, delay: 0.55 }} className="block text-blue-600">
+              decisions.
+            </motion.span>
+          </h1>
+
+          <motion.p initial={{ opacity: 0 }} animate={{ opacity: 1 }} transition={{ duration: 0.7, delay: 0.7 }} className="mt-6 max-w-xl text-[15px] text-slate-600 leading-relaxed">
+            I combine finance, strategy and technology to solve complex problems — build institutional-grade financial models, evaluate opportunities, and drive impact across M&A, valuation, corporate development and AI-augmented investment workflows.
+          </motion.p>
+
+          <motion.div initial={{ opacity: 0, y: 10 }} animate={{ opacity: 1, y: 0 }} transition={{ duration: 0.6, delay: 0.85 }} className="mt-8 flex flex-wrap items-center gap-3">
+            <a href="#work" className="group inline-flex items-center gap-2 h-11 px-5 rounded-md bg-blue-600 hover:bg-blue-700 text-white text-[14px] font-medium shadow-sm shadow-blue-600/25 transition">
+              Explore Portfolio
+              <ArrowRight className="h-4 w-4 transition-transform group-hover:translate-x-0.5" />
+            </a>
+            <a href="#transactions" className="inline-flex items-center gap-2 h-11 px-5 rounded-md bg-white text-slate-800 border border-slate-200 hover:border-blue-300 hover:text-blue-700 text-[14px] font-medium transition">
+              View Transactions
+              <ArrowRight className="h-4 w-4" />
+            </a>
+          </motion.div>
+
+          {/* Trusted across */}
+          <motion.div initial={{ opacity: 0 }} animate={{ opacity: 1 }} transition={{ duration: 0.8, delay: 1.0 }} className="mt-10">
+            <div className="text-[10.5px] uppercase tracking-[0.22em] text-slate-400 mb-3">Trusted across</div>
+            <div className="flex flex-wrap items-center gap-x-7 gap-y-2 opacity-70">
+              {trusted.map((t) => (
+                <span key={t} className="font-serif text-[15px] text-slate-500 tracking-tight">{t}</span>
+              ))}
+            </div>
           </motion.div>
         </div>
-        <motion.div initial={{ opacity: 0 }} animate={{ opacity: 1 }} transition={{ delay: 1.4, duration: 0.6 }} className="mt-20 flex items-center gap-3 text-[11px] uppercase tracking-[0.22em] text-neutral-500">
-          <span className="h-px w-10 bg-neutral-700" />
-          Scroll — the story continues
-        </motion.div>
+
+        {/* Right: orbital system */}
+        <div className="relative">
+          <OrbitalHero />
+        </div>
       </div>
     </section>
   )
 }
 
-/* ---------------------------- Marquee ---------------------------- */
+/* ============================================================== */
+/*                    METRICS + LATEST ACTIVITY                    */
+/* ============================================================== */
 
-const Marquee = () => {
-  const { skills } = useSite()
-  const flat = (skills || []).flatMap((g) => g.items).slice(0, 14)
-  const items = flat.length >= 6 ? flat : ['Financial Modelling', 'Valuation · DCF · LBO', 'M&A Research', 'Market Intelligence', 'Corporate Strategy', 'Power BI · DAX', 'Python · SQL', 'AI Workflows']
-  const line = [...items, ...items]
+const MetricsStrip = () => {
+  const { owner, projects } = useSite()
+  const metrics = owner?.metrics || []
+  const activity = (projects || []).slice(0, 3).map((p, i) => ({
+    label: p.title.length > 42 ? p.title.slice(0, 42) + '…' : p.title,
+    category: p.category,
+    status: i === 1 ? 'In Progress' : 'Completed',
+  }))
   return (
-    <div className="relative py-10 border-y border-white/5 bg-black/20 overflow-hidden">
-      <div className="absolute inset-y-0 left-0 w-32 bg-gradient-to-r from-[#0A0A0B] to-transparent z-10 pointer-events-none" />
-      <div className="absolute inset-y-0 right-0 w-32 bg-gradient-to-l from-[#0A0A0B] to-transparent z-10 pointer-events-none" />
-      <div className="flex whitespace-nowrap animate-marquee gap-12 text-sm text-neutral-500">
-        {line.map((t, i) => (
-          <span key={i} className="inline-flex items-center gap-12">
-            <span className="font-serif italic">{t}</span>
-            <span className="h-1 w-1 rounded-full bg-amber-500/40" />
-          </span>
-        ))}
-      </div>
-    </div>
-  )
-}
-
-/* ---------------------------- Chapters ---------------------------- */
-
-const Chapters = () => {
-  const { chapters } = useSite()
-  const why = chapters?.[0] || {}
-  const how = chapters?.[1] || {}
-  return (
-    <section id="chapters" className="relative py-32 md:py-44">
-      <div className="max-w-6xl mx-auto px-6 md:px-10 grid grid-cols-12 gap-8">
-        <div className="col-span-12 md:col-span-3">
-          <RevealText>
-            <SectionKicker num="01">{why.kicker}</SectionKicker>
-            <div className="mt-3 text-[13px] text-neutral-400 max-w-[220px]">A brief on what pulled me into this craft.</div>
-          </RevealText>
-        </div>
-        <div className="col-span-12 md:col-span-9">
-          <RevealText delay={0.1}>
-            <h2 className="font-serif text-[42px] md:text-[64px] leading-[1.05] tracking-[-0.02em] max-w-4xl">
-              {why.title}. <span className="text-neutral-500">{why.body}</span>
-            </h2>
-          </RevealText>
-        </div>
-      </div>
-      <div className="max-w-6xl mx-auto px-6 md:px-10 grid grid-cols-12 gap-8 mt-32">
-        <div className="col-span-12 md:col-span-3">
-          <RevealText>
-            <SectionKicker num="02">{how.kicker}</SectionKicker>
-            <div className="mt-3 text-[13px] text-neutral-400 max-w-[220px]">Four principles I return to on every project.</div>
-          </RevealText>
-        </div>
-        <div className="col-span-12 md:col-span-9">
-          <RevealText delay={0.1}>
-            <h2 className="font-serif text-[42px] md:text-[64px] leading-[1.05] tracking-[-0.02em]">{how.title}.</h2>
-          </RevealText>
-          <div className="mt-12 grid grid-cols-1 md:grid-cols-2 gap-4">
-            {(how.principles || []).map((p, i) => (
-              <RevealText key={p.t + i} delay={0.15 + i * 0.08}>
-                <div className="group relative p-6 rounded-2xl bg-white/[0.02] border border-white/5 hover:border-amber-500/20 hover:bg-white/[0.04] transition-all">
-                  <div className="text-[11px] font-mono text-amber-400/70">0{i + 1}</div>
-                  <div className="mt-2 font-serif text-2xl tracking-tight">{p.t}</div>
-                  <div className="mt-3 text-[14px] text-neutral-400 leading-relaxed">{p.d}</div>
+    <section className="relative max-w-[1400px] mx-auto px-6 md:px-10">
+      <Reveal>
+        <div className="glass-strong rounded-2xl p-6 md:p-8 grid grid-cols-1 lg:grid-cols-[1.4fr_1fr] gap-8">
+          <div className="grid grid-cols-2 md:grid-cols-4 gap-6">
+            {metrics.slice(0, 4).map((m, i) => (
+              <div key={m.label} className="relative">
+                {i > 0 && <div className="hidden md:block absolute left-0 top-1 bottom-1 w-px bg-slate-200" />}
+                <div className="md:pl-6">
+                  <div className="h-8 w-8 rounded-lg bg-blue-50 border border-blue-100 flex items-center justify-center mb-3">
+                    <Sparkles className="h-4 w-4 text-blue-600" />
+                  </div>
+                  <div className="text-[26px] md:text-[30px] font-semibold text-slate-900 tracking-tight leading-none">
+                    <CountUp raw={m.value} />
+                  </div>
+                  <div className="mt-2 text-[11.5px] text-slate-500 leading-snug max-w-[130px]">{m.label}</div>
                 </div>
-              </RevealText>
+              </div>
             ))}
           </div>
+
+          <div className="lg:border-l lg:border-slate-200 lg:pl-8">
+            <div className="flex items-center justify-between">
+              <div className="text-[10.5px] uppercase tracking-[0.22em] text-slate-500">Latest Activity</div>
+              <a href="#work" className="text-[11px] text-blue-600 hover:text-blue-700 flex items-center gap-1">View all activity <ArrowRight className="h-3 w-3" /></a>
+            </div>
+            <ul className="mt-4 space-y-2.5">
+              {activity.map((a, i) => (
+                <li key={i} className="flex items-center gap-3">
+                  <span className={`h-1.5 w-1.5 rounded-full ${a.status === 'Completed' ? 'bg-emerald-500' : 'bg-amber-500 animate-pulse'}`} />
+                  <span className="text-[13px] text-slate-700 flex-1 truncate">{a.label}</span>
+                  <span className={`text-[11px] ${a.status === 'Completed' ? 'text-emerald-600' : 'text-amber-600'}`}>— {a.status}</span>
+                </li>
+              ))}
+            </ul>
+          </div>
+        </div>
+      </Reveal>
+    </section>
+  )
+}
+
+/* ============================================================== */
+/*                       MY STORY TIMELINE                          */
+/* ============================================================== */
+
+const MyStory = () => {
+  const stages = [
+    { t: 'I Started', d: 'I started with numbers.', Icon: BarChart3 },
+    { t: 'I Learned', d: 'I learned businesses.', Icon: BookOpen },
+    { t: 'I Built',   d: 'I built financial models.', Icon: TrendingUp },
+    { t: 'I Executed',d: 'I worked on acquisitions.', Icon: Handshake },
+    { t: 'I Automated', d: 'I began using AI.', Icon: Brain },
+    { t: 'I Combine', d: 'Now I combine finance with technology.', Icon: Sparkles },
+  ]
+  return (
+    <section id="story" className="relative max-w-[1400px] mx-auto px-6 md:px-10 py-16 md:py-24">
+      <div className="flex items-center gap-3 mb-10">
+        <div className="h-8 w-8 rounded-lg bg-blue-50 border border-blue-100 flex items-center justify-center">
+          <FileText className="h-4 w-4 text-blue-600" />
+        </div>
+        <h2 className="text-[22px] md:text-[26px] font-semibold text-slate-900 tracking-tight">My Story</h2>
+      </div>
+      <div className="relative">
+        <div className="absolute left-6 right-6 top-6 h-px bg-slate-200 hidden md:block" />
+        <div className="grid grid-cols-2 md:grid-cols-3 lg:grid-cols-6 gap-6 md:gap-4">
+          {stages.map((s, i) => (
+            <Reveal key={s.t} delay={i * 0.08}>
+              <div className="relative flex flex-col items-center text-center">
+                <div className="relative h-12 w-12 rounded-full bg-white border border-slate-200 flex items-center justify-center shadow-sm z-10">
+                  <s.Icon className="h-5 w-5 text-blue-600" />
+                </div>
+                <div className="mt-3 text-[13.5px] font-semibold text-slate-900">{s.t}</div>
+                <div className="mt-1 text-[11.5px] text-slate-500 leading-snug max-w-[130px]">{s.d}</div>
+              </div>
+            </Reveal>
+          ))}
         </div>
       </div>
     </section>
   )
 }
 
-/* ---------------------------- Projects ---------------------------- */
+/* ============================================================== */
+/*                       FEATURED PROJECTS                          */
+/* ============================================================== */
 
-const categoryIcon = (c) => {
-  if (c === 'M&A') return <Briefcase className="h-3.5 w-3.5" />
-  if (c === 'Valuation') return <LineChart className="h-3.5 w-3.5" />
-  if (c === 'Corporate Strategy') return <Target className="h-3.5 w-3.5" />
-  if (c === 'AI Automation') return <Brain className="h-3.5 w-3.5" />
-  if (c === 'Dashboards') return <BarChart3 className="h-3.5 w-3.5" />
-  return <Layers className="h-3.5 w-3.5" />
+const CATEGORY_TINT = {
+  'M&A': 'from-blue-500/20 to-indigo-500/10',
+  'Valuation': 'from-violet-500/20 to-purple-500/10',
+  'Corporate Strategy': 'from-emerald-500/20 to-teal-500/10',
+  'AI Automation': 'from-cyan-500/20 to-sky-500/10',
+  'Dashboards': 'from-amber-500/20 to-orange-500/10',
+  'Market Research': 'from-rose-500/20 to-pink-500/10',
 }
 
-const ProjectCard = ({ p, onOpen, large = false }) => (
+const ProjectCard = ({ p, onOpen }) => (
   <motion.button
     onClick={() => onOpen(p)}
-    layout
     whileHover={{ y: -4 }}
-    transition={{ duration: 0.4, ease: [0.22, 1, 0.36, 1] }}
-    className={`group text-left relative rounded-2xl overflow-hidden bg-neutral-950 border border-white/[0.06] hover:border-white/15 transition-all ${large ? 'md:col-span-2 md:row-span-2' : ''}`}
+    transition={{ duration: 0.3, ease: [0.22, 1, 0.36, 1] }}
+    className="group text-left rounded-2xl overflow-hidden bg-white border border-slate-200 hover:border-blue-200 hover:shadow-lg hover:shadow-blue-600/5 transition-all"
   >
-    <div className={`relative ${large ? 'aspect-[16/10]' : 'aspect-[4/3]'} overflow-hidden`}>
+    <div className={`relative aspect-[16/10] overflow-hidden bg-gradient-to-br ${CATEGORY_TINT[p.category] || 'from-slate-500/15 to-slate-500/5'}`}>
       {p.coverImageUrl ? (
-        <>
-          <img src={p.coverImageUrl} alt="" className="absolute inset-0 w-full h-full object-cover" />
-          <div className="absolute inset-0 bg-gradient-to-t from-black/70 via-black/20 to-transparent" />
-        </>
+        <img src={p.coverImageUrl} alt="" className="absolute inset-0 w-full h-full object-cover transition-transform duration-700 group-hover:scale-105" />
       ) : (
-        <>
-          <div className={`absolute inset-0 bg-gradient-to-br ${p.accent}`} />
-          <div className="absolute inset-0 grid-bg opacity-30" />
-          <div className="absolute inset-0 flex items-center justify-center">
-            <div className={`font-serif ${large ? 'text-[220px]' : 'text-[140px]'} text-white/[0.07] leading-none select-none`}>{p.coverEmoji}</div>
-          </div>
-        </>
+        <div className="absolute inset-0 flex items-center justify-center">
+          <span className="font-serif text-[130px] text-slate-900/[0.06] leading-none select-none">{p.coverEmoji}</span>
+        </div>
       )}
-      <div className="absolute top-4 left-4 flex items-center gap-2">
-        <div className="glass rounded-full px-2.5 py-1 text-[10px] flex items-center gap-1.5 text-neutral-200">
-          {categoryIcon(p.category)}
-          {p.category}
-        </div>
-        {p.featured && (
-          <div className="rounded-full px-2.5 py-1 text-[10px] bg-amber-400/15 text-amber-300 border border-amber-400/30 flex items-center gap-1">
-            <Sparkles className="h-3 w-3" /> Featured
-          </div>
-        )}
-      </div>
-      <div className="absolute top-4 right-4 text-[10px] text-white/60 font-mono">{p.year}</div>
-      <div className="absolute bottom-4 right-4">
-        <div className="h-9 w-9 rounded-full glass flex items-center justify-center group-hover:bg-amber-400 group-hover:text-neutral-900 transition-all">
-          <ArrowUpRight className="h-4 w-4" />
-        </div>
+      <div className="absolute top-3 left-3">
+        <div className="text-[10px] font-semibold uppercase tracking-widest text-blue-700 bg-white/85 backdrop-blur px-2.5 py-1 rounded-md border border-blue-100">{p.category}</div>
       </div>
     </div>
-    <div className="p-5 md:p-6">
-      <div className="text-[11px] uppercase tracking-widest text-neutral-500">{p.industry}</div>
-      <div className={`mt-2 font-serif tracking-tight ${large ? 'text-2xl md:text-3xl' : 'text-xl'} leading-tight`}>{p.title}</div>
-      <div className="mt-3 flex items-center gap-2 text-[12px] text-neutral-300">
-        <TrendingUp className="h-3.5 w-3.5 text-emerald-400" />
-        <span className="line-clamp-1">{p.impact}</span>
+    <div className="p-5">
+      <div className="text-[15.5px] font-semibold text-slate-900 leading-tight">{p.title}</div>
+      <div className="mt-2 text-[12.5px] text-slate-500 leading-relaxed line-clamp-2">{p.executiveSummary}</div>
+      <div className="mt-3 flex items-center gap-2 text-[11px] text-slate-500">
+        <span>{p.industry?.split(' · ')[0] || p.industry}</span>
+        <span className="h-1 w-1 rounded-full bg-slate-300" />
+        <span>{p.year}</span>
       </div>
-      {large && (p.metrics || []).length > 0 && (
-        <div className="mt-4 grid grid-cols-3 gap-3 pt-4 border-t border-white/5">
-          {p.metrics.map((m) => (
-            <div key={m.k}>
-              <div className="font-serif text-lg">{m.v}</div>
-              <div className="text-[10px] uppercase tracking-widest text-neutral-500 mt-0.5">{m.k}</div>
-            </div>
-          ))}
-        </div>
-      )}
+      <div className="mt-4 flex flex-wrap gap-1">
+        {(p.tools || []).slice(0, 3).map((t) => (
+          <span key={t} className="text-[10.5px] px-2 py-0.5 rounded-md bg-slate-50 border border-slate-200 text-slate-600">{t}</span>
+        ))}
+      </div>
+      <div className="mt-4 pt-4 border-t border-slate-100 flex items-center justify-between text-blue-600 text-[13px] font-medium group-hover:gap-2 transition-all">
+        <span>View Project</span>
+        <ArrowRight className="h-3.5 w-3.5 transition-transform group-hover:translate-x-1" />
+      </div>
     </div>
   </motion.button>
 )
 
-const Projects = ({ recruiterMode, onOpenProject }) => {
+const Projects = ({ onOpenProject }) => {
   const { projects, categories } = useSite()
   const [filter, setFilter] = useState('All')
-  const visibleProjects = (projects || []).filter((p) => !p.hidden)
-  const filtered = useMemo(
-    () => (filter === 'All' ? visibleProjects : visibleProjects.filter((p) => p.category === filter)),
-    [filter, visibleProjects]
-  )
-  const shown = recruiterMode ? visibleProjects.filter((p) => p.featured).slice(0, 4) : filtered
+  const visible = (projects || []).filter((p) => !p.hidden)
+  const filtered = filter === 'All' ? visible : visible.filter((p) => p.category === filter)
   return (
-    <section id="work" className="relative py-24 md:py-32">
-      <div className="max-w-7xl mx-auto px-6 md:px-10">
-        <div className="flex items-end justify-between flex-wrap gap-6 mb-10">
-          <div>
-            <SectionKicker num="04">Selected work</SectionKicker>
-            <RevealText delay={0.05}>
-              <h2 className="mt-4 font-serif text-[42px] md:text-[64px] leading-[1.02] tracking-[-0.02em]">
-                Case studies, <span className="text-neutral-500">not screenshots.</span>
-              </h2>
-            </RevealText>
-            <RevealText delay={0.15}>
-              <p className="mt-4 max-w-xl text-[14px] text-neutral-400">
-                Each project opens as a decision-grade case study — problem, approach, deliverables, and impact.
-                {recruiterMode && <span className="text-amber-300"> Showing the top featured pieces for a 60-second review.</span>}
-              </p>
-            </RevealText>
-          </div>
-          {!recruiterMode && (
-            <div className="flex items-center gap-2 flex-wrap">
-              {(categories || []).map((c) => (
-                <button key={c} onClick={() => setFilter(c)} className={`px-3 py-1.5 rounded-full text-[12px] border transition ${filter === c ? 'bg-amber-400 text-neutral-900 border-amber-400' : 'text-neutral-300 border-white/10 hover:border-white/25 hover:bg-white/5'}`}>
-                  {c}
-                </button>
-              ))}
-            </div>
-          )}
+    <section id="work" className="relative max-w-[1400px] mx-auto px-6 md:px-10 py-16 md:py-24">
+      <div className="flex items-end justify-between flex-wrap gap-6 mb-8">
+        <div>
+          <h2 className="text-[26px] md:text-[32px] font-semibold text-slate-900 tracking-tight">Featured Projects</h2>
         </div>
-        <motion.div layout className="grid grid-cols-1 md:grid-cols-3 auto-rows-fr gap-5">
-          {shown.map((p, i) => (
-            <ProjectCard key={p.id} p={p} onOpen={onOpenProject} large={!recruiterMode && i === 0 && filter === 'All'} />
+        <div className="flex items-center gap-1 flex-wrap">
+          {(categories || []).map((c) => (
+            <button
+              key={c}
+              onClick={() => setFilter(c)}
+              className={`px-3 py-1.5 rounded-md text-[12.5px] font-medium transition ${
+                filter === c
+                  ? 'bg-blue-600 text-white shadow-sm shadow-blue-600/20'
+                  : 'text-slate-600 hover:text-blue-700 hover:bg-blue-50'
+              }`}
+            >
+              {c}
+            </button>
           ))}
-        </motion.div>
-        {shown.length === 0 && <div className="text-center py-16 text-neutral-500 text-sm">No projects yet. Add one from Admin → Content → Projects.</div>}
+        </div>
+        <a href="#work" className="text-[13px] text-blue-600 hover:text-blue-700 inline-flex items-center gap-1">View all projects <ArrowRight className="h-3.5 w-3.5" /></a>
+      </div>
+      <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-5">
+        {filtered.slice(0, 8).map((p) => (<ProjectCard key={p.id} p={p} onOpen={onOpenProject} />))}
       </div>
     </section>
   )
 }
 
-/* ---------------------- Case Study Dialog ---------------------- */
+/* ============================================================== */
+/*                    CASE STUDY DIALOG                             */
+/* ============================================================== */
 
 const CaseStudyDialog = ({ project, open, onClose, onOpenAnother }) => {
   const { projects } = useSite()
   const [attachedFiles, setAttachedFiles] = useState([])
   useEffect(() => {
     if (!open || !project) { setAttachedFiles([]); return }
-    let cancelled = false
     fetch(`/api/files?projectId=${encodeURIComponent(project.id)}`)
-      .then((r) => r.json())
-      .then((data) => { if (!cancelled && Array.isArray(data)) setAttachedFiles(data) })
-      .catch(() => {})
-    return () => { cancelled = true }
+      .then((r) => r.json()).then((d) => Array.isArray(d) && setAttachedFiles(d)).catch(() => {})
   }, [open, project])
   if (!project) return null
   const related = (projects || []).filter((p) => p.id !== project.id && p.category === project.category && !p.hidden).slice(0, 2)
   return (
     <Dialog open={open} onOpenChange={(v) => !v && onClose()}>
-      <DialogContent className="max-w-5xl p-0 gap-0 bg-neutral-950 border-white/10 max-h-[92vh] overflow-y-auto no-scrollbar">
-        <div className="relative">
-          <div className={`aspect-[21/8] w-full ${project.coverImageUrl ? '' : `bg-gradient-to-br ${project.accent}`} relative overflow-hidden`}>
-            {project.coverImageUrl ? (
-              <>
-                <img src={project.coverImageUrl} alt="" className="absolute inset-0 w-full h-full object-cover" />
-                <div className="absolute inset-0 bg-gradient-to-t from-black/80 via-black/20 to-transparent" />
-              </>
-            ) : (
-              <>
-                <div className="absolute inset-0 grid-bg opacity-30" />
-                <div className="absolute inset-0 flex items-center justify-center">
-                  <div className="font-serif text-[280px] text-white/[0.08] leading-none select-none">{project.coverEmoji}</div>
-                </div>
-              </>
-            )}
-            <div className="absolute top-4 left-4 flex items-center gap-2">
-              <div className="glass rounded-full px-2.5 py-1 text-[10px] flex items-center gap-1.5">{categoryIcon(project.category)} {project.category}</div>
-              <div className="glass rounded-full px-2.5 py-1 text-[10px]">{project.industry}</div>
-              <div className="glass rounded-full px-2.5 py-1 text-[10px]">{project.year}</div>
+      <DialogContent className="max-w-5xl p-0 gap-0 bg-white border-slate-200 max-h-[92vh] overflow-y-auto no-scrollbar">
+        <div className={`aspect-[21/8] w-full ${project.coverImageUrl ? '' : `bg-gradient-to-br ${CATEGORY_TINT[project.category] || 'from-slate-500/15 to-slate-500/5'}`} relative overflow-hidden`}>
+          {project.coverImageUrl ? (
+            <img src={project.coverImageUrl} alt="" className="absolute inset-0 w-full h-full object-cover" />
+          ) : (
+            <div className="absolute inset-0 flex items-center justify-center">
+              <div className="font-serif text-[240px] text-slate-900/[0.06] leading-none select-none">{project.coverEmoji}</div>
             </div>
+          )}
+          <div className="absolute top-4 left-4 flex items-center gap-2">
+            <div className="bg-white/90 backdrop-blur rounded-md px-2.5 py-1 text-[10px] font-semibold uppercase tracking-widest text-blue-700 border border-blue-100">{project.category}</div>
+            <div className="bg-white/90 backdrop-blur rounded-md px-2.5 py-1 text-[10.5px] text-slate-700 border border-slate-200">{project.industry}</div>
+            <div className="bg-white/90 backdrop-blur rounded-md px-2.5 py-1 text-[10.5px] text-slate-700 border border-slate-200">{project.year}</div>
           </div>
         </div>
         <div className="p-8 md:p-12">
           <DialogHeader className="text-left space-y-3">
-            <DialogTitle className="font-serif text-3xl md:text-5xl tracking-tight leading-[1.05]">{project.title}</DialogTitle>
+            <DialogTitle className="text-[26px] md:text-[36px] font-semibold text-slate-900 tracking-tight leading-tight">{project.title}</DialogTitle>
           </DialogHeader>
-          <div className="mt-4 flex flex-wrap items-center gap-2 text-[12px] text-neutral-400">
+          <div className="mt-4 flex flex-wrap items-center gap-2 text-[12px] text-slate-500">
             <div className="flex items-center gap-1.5"><Clock className="h-3.5 w-3.5" /> {project.readingMinutes} min read</div>
-            <span className="h-1 w-1 rounded-full bg-neutral-700" />
-            <div className="flex items-center gap-1.5"><TrendingUp className="h-3.5 w-3.5 text-emerald-400" /> {project.impact}</div>
+            <span className="h-1 w-1 rounded-full bg-slate-300" />
+            <div className="flex items-center gap-1.5"><TrendingUp className="h-3.5 w-3.5 text-emerald-500" /> {project.impact}</div>
           </div>
           {(project.metrics || []).length > 0 && (
-            <div className="mt-8 grid grid-cols-3 gap-4 p-5 rounded-2xl bg-white/[0.02] border border-white/5">
+            <div className="mt-8 grid grid-cols-3 gap-4 p-5 rounded-xl bg-slate-50 border border-slate-100">
               {project.metrics.map((m) => (
                 <div key={m.k}>
-                  <div className="font-serif text-2xl md:text-3xl">{m.v}</div>
-                  <div className="text-[10px] uppercase tracking-widest text-neutral-500 mt-1">{m.k}</div>
+                  <div className="text-[22px] md:text-[26px] font-semibold text-slate-900">{m.v}</div>
+                  <div className="text-[10px] uppercase tracking-widest text-slate-500 mt-1">{m.k}</div>
                 </div>
               ))}
             </div>
           )}
-          <div className="mt-8 p-5 rounded-2xl border border-amber-400/20 bg-amber-400/[0.04]">
-            <div className="flex items-center gap-2 text-[11px] uppercase tracking-widest text-amber-300">
+          <div className="mt-8 p-5 rounded-xl border border-blue-100 bg-blue-50/60">
+            <div className="flex items-center gap-2 text-[11px] uppercase tracking-widest text-blue-700">
               <Sparkles className="h-3.5 w-3.5" /> Recruiter summary
             </div>
-            <p className="mt-3 text-[15px] text-neutral-200 leading-relaxed">{project.executiveSummary}</p>
+            <p className="mt-3 text-[15px] text-slate-800 leading-relaxed">{project.executiveSummary}</p>
           </div>
           <div className="mt-10 grid grid-cols-1 md:grid-cols-3 gap-8">
             <div>
-              <div className="text-[11px] uppercase tracking-widest text-neutral-500">Situation &amp; objective</div>
-              <p className="mt-3 text-[14px] text-neutral-300 leading-relaxed">{project.problem}</p>
+              <div className="text-[11px] uppercase tracking-widest text-slate-500">Situation &amp; objective</div>
+              <p className="mt-3 text-[14px] text-slate-700 leading-relaxed">{project.problem}</p>
             </div>
             <div>
-              <div className="text-[11px] uppercase tracking-widest text-neutral-500">Deliverables</div>
+              <div className="text-[11px] uppercase tracking-widest text-slate-500">Deliverables</div>
               <ul className="mt-3 space-y-1.5">
                 {(project.deliverables || []).map((d) => (
-                  <li key={d} className="text-[14px] text-neutral-300 flex gap-2"><Check className="h-4 w-4 text-emerald-400 shrink-0 mt-0.5" />{d}</li>
+                  <li key={d} className="text-[14px] text-slate-700 flex gap-2"><Check className="h-4 w-4 text-emerald-500 shrink-0 mt-0.5" />{d}</li>
                 ))}
               </ul>
             </div>
             <div>
-              <div className="text-[11px] uppercase tracking-widest text-neutral-500">Tools &amp; platforms</div>
+              <div className="text-[11px] uppercase tracking-widest text-slate-500">Tools &amp; platforms</div>
               <div className="mt-3 flex flex-wrap gap-1.5">
                 {(project.tools || []).map((t) => (
-                  <span key={t} className="text-[12px] px-2.5 py-1 rounded-full bg-white/5 border border-white/10">{t}</span>
+                  <span key={t} className="text-[12px] px-2.5 py-1 rounded-md bg-slate-50 border border-slate-200 text-slate-700">{t}</span>
                 ))}
               </div>
             </div>
           </div>
           <div className="mt-10">
-            <div className="text-[11px] uppercase tracking-widest text-neutral-500">Methodology &amp; analysis</div>
+            <div className="text-[11px] uppercase tracking-widest text-slate-500">Methodology &amp; analysis</div>
             <ol className="mt-4 space-y-3">
               {(project.approach || []).map((a, i) => (
                 <li key={i} className="flex gap-4">
-                  <div className="mt-1 h-6 w-6 rounded-full bg-white/5 border border-white/10 flex items-center justify-center text-[11px] font-mono text-amber-300 shrink-0">{i + 1}</div>
-                  <p className="text-[14.5px] text-neutral-200 leading-relaxed">{a}</p>
+                  <div className="mt-1 h-6 w-6 rounded-full bg-blue-50 border border-blue-100 flex items-center justify-center text-[11px] font-mono text-blue-700 shrink-0">{i + 1}</div>
+                  <p className="text-[14.5px] text-slate-800 leading-relaxed">{a}</p>
                 </li>
               ))}
             </ol>
           </div>
-          <div className="mt-10 p-6 rounded-2xl bg-white/[0.02] border border-white/5">
-            <div className="text-[11px] uppercase tracking-widest text-neutral-500">Key insight</div>
-            <p className="mt-3 font-serif text-2xl leading-snug italic">&ldquo;{project.learnings}&rdquo;</p>
+          <div className="mt-10 p-6 rounded-xl bg-slate-50 border border-slate-100">
+            <div className="text-[11px] uppercase tracking-widest text-slate-500">Key insight</div>
+            <p className="mt-3 font-serif text-[22px] leading-snug italic text-slate-800">&ldquo;{project.learnings}&rdquo;</p>
           </div>
           {attachedFiles.length > 0 && (
             <div className="mt-10">
-              <div className="flex items-center gap-2 text-[11px] uppercase tracking-widest text-neutral-500">
-                <Paperclip className="h-3.5 w-3.5 text-amber-400" /> Documents &amp; downloads
-                <span className="text-neutral-600">·</span>
+              <div className="flex items-center gap-2 text-[11px] uppercase tracking-widest text-slate-500">
+                <Paperclip className="h-3.5 w-3.5 text-blue-600" /> Documents &amp; downloads
+                <span className="text-slate-400">·</span>
                 <span>{attachedFiles.length} file{attachedFiles.length === 1 ? '' : 's'}</span>
               </div>
               <div className="mt-4 grid grid-cols-1 sm:grid-cols-2 gap-3">
@@ -582,25 +712,21 @@ const CaseStudyDialog = ({ project, open, onClose, onOpenAnother }) => {
                   const meta = CATEGORY_META[f.category] || CATEGORY_META.other
                   const pUrl = previewUrl(f)
                   return (
-                    <div key={f.id} className="group relative rounded-xl overflow-hidden bg-neutral-950 border border-white/[0.06] hover:border-amber-400/30 transition">
+                    <div key={f.id} className="rounded-xl overflow-hidden bg-white border border-slate-200 hover:border-blue-200 transition">
                       <div className="flex gap-4 p-4">
-                        <div className={`h-16 w-16 rounded-lg bg-gradient-to-br ${meta.accent} flex items-center justify-center shrink-0 relative overflow-hidden`}>
+                        <div className={`h-14 w-14 rounded-lg bg-gradient-to-br ${meta.accent} flex items-center justify-center shrink-0 relative overflow-hidden`}>
                           {f.category === 'image' ? (
                             <img src={f.publicUrl} alt="" className="absolute inset-0 w-full h-full object-cover" />
                           ) : (
-                            <span className="font-serif text-3xl text-white/70">{meta.emoji}</span>
+                            <span className="font-serif text-2xl text-white/80">{meta.emoji}</span>
                           )}
                         </div>
                         <div className="flex-1 min-w-0">
-                          <div className="text-[10px] uppercase tracking-widest text-neutral-500">{meta.label} · {formatBytes(f.size)}</div>
-                          <div className="mt-0.5 text-[14px] font-medium truncate">{f.label || f.originalName}</div>
-                          <div className="mt-3 flex items-center gap-2">
-                            <a href={pUrl} target="_blank" rel="noreferrer" className="inline-flex items-center gap-1.5 text-[11.5px] px-2.5 py-1 rounded-full bg-amber-400/15 text-amber-200 border border-amber-400/30 hover:bg-amber-400/25 transition">
-                              <Eye className="h-3 w-3" /> Preview
-                            </a>
-                            <a href={f.publicUrl} download target="_blank" rel="noreferrer" className="inline-flex items-center gap-1.5 text-[11.5px] px-2.5 py-1 rounded-full bg-white/5 hover:bg-white/10 border border-white/10 transition">
-                              <DownloadIcon className="h-3 w-3" /> Download
-                            </a>
+                          <div className="text-[10px] uppercase tracking-widest text-slate-500">{meta.label} · {formatBytes(f.size)}</div>
+                          <div className="mt-0.5 text-[13.5px] font-medium text-slate-900 truncate">{f.label || f.originalName}</div>
+                          <div className="mt-2 flex items-center gap-2">
+                            <a href={pUrl} target="_blank" rel="noreferrer" className="inline-flex items-center gap-1 text-[11px] px-2 py-0.5 rounded-md bg-blue-50 text-blue-700 border border-blue-100"><Eye className="h-3 w-3" /> Preview</a>
+                            <a href={f.publicUrl} download target="_blank" rel="noreferrer" className="inline-flex items-center gap-1 text-[11px] px-2 py-0.5 rounded-md bg-slate-50 text-slate-700 border border-slate-200"><DownloadIcon className="h-3 w-3" /> Download</a>
                           </div>
                         </div>
                       </div>
@@ -610,21 +736,16 @@ const CaseStudyDialog = ({ project, open, onClose, onOpenAnother }) => {
               </div>
             </div>
           )}
-          <div className="mt-8 flex flex-wrap gap-1.5">
-            {(project.tags || []).map((t) => (
-              <span key={t} className="text-[11px] px-2.5 py-1 rounded-full text-neutral-400 border border-white/10">{t}</span>
-            ))}
-          </div>
           {related.length > 0 && (
-            <div className="mt-12 pt-8 border-t border-white/5">
-              <div className="text-[11px] uppercase tracking-widest text-neutral-500 mb-4">Related work</div>
+            <div className="mt-12 pt-8 border-t border-slate-100">
+              <div className="text-[11px] uppercase tracking-widest text-slate-500 mb-4">Related work</div>
               <div className="grid grid-cols-1 md:grid-cols-2 gap-3">
                 {related.map((r) => (
-                  <button key={r.id} onClick={() => onOpenAnother(r)} className="text-left p-4 rounded-xl bg-white/[0.02] border border-white/5 hover:border-white/20 hover:bg-white/[0.05] transition group">
-                    <div className="text-[10px] uppercase tracking-widest text-neutral-500">{r.category}</div>
-                    <div className="mt-1 font-serif text-lg tracking-tight flex items-center justify-between gap-2">
+                  <button key={r.id} onClick={() => onOpenAnother(r)} className="text-left p-4 rounded-lg bg-white border border-slate-200 hover:border-blue-200 hover:bg-slate-50 transition group">
+                    <div className="text-[10px] uppercase tracking-widest text-blue-700">{r.category}</div>
+                    <div className="mt-1 text-[15px] font-semibold text-slate-900 flex items-center justify-between gap-2">
                       {r.title}
-                      <ArrowUpRight className="h-4 w-4 text-neutral-500 group-hover:text-amber-400 shrink-0" />
+                      <ArrowUpRight className="h-4 w-4 text-slate-400 group-hover:text-blue-600 shrink-0" />
                     </div>
                   </button>
                 ))}
@@ -637,155 +758,200 @@ const CaseStudyDialog = ({ project, open, onClose, onOpenAnother }) => {
   )
 }
 
-/* ------------------------------ Skills ------------------------------ */
+/* ============================================================== */
+/*                    SELECTED TRANSACTIONS                         */
+/* ============================================================== */
 
-const SkillsSection = () => {
-  const { skills } = useSite()
-  return (
-    <section id="skills" className="relative py-24 md:py-32 border-t border-white/5">
-      <div className="max-w-7xl mx-auto px-6 md:px-10">
-        <SectionKicker num="05">The stack</SectionKicker>
-        <RevealText delay={0.05}>
-          <h2 className="mt-4 font-serif text-[42px] md:text-[64px] leading-[1.02] tracking-[-0.02em]">
-            Skills. <span className="text-neutral-500">No progress bars.</span>
-          </h2>
-        </RevealText>
-        <div className="mt-12 grid grid-cols-1 md:grid-cols-2 gap-4">
-          {(skills || []).map((g, i) => (
-            <RevealText key={g.group} delay={0.1 + i * 0.05}>
-              <div className="p-6 rounded-2xl bg-white/[0.02] border border-white/5 h-full">
-                <div className="text-[11px] uppercase tracking-widest text-amber-300/80">{g.group}</div>
-                <div className="mt-5 flex flex-wrap gap-2">
-                  {(g.items || []).map((s) => (
-                    <span key={s} className="text-[13px] px-3 py-1.5 rounded-full bg-white/[0.03] border border-white/10 text-neutral-200 hover:border-amber-400/40 hover:bg-amber-400/[0.05] hover:text-amber-100 transition cursor-default">{s}</span>
-                  ))}
-                </div>
-              </div>
-            </RevealText>
-          ))}
+const typeBadgeClass = (t) => {
+  const map = {
+    'IPO': 'bg-blue-50 text-blue-700 border-blue-100',
+    'Valuation': 'bg-violet-50 text-violet-700 border-violet-100',
+    'M&A · Sell-Side': 'bg-rose-50 text-rose-700 border-rose-100',
+    'M&A · Buy-Side': 'bg-rose-50 text-rose-700 border-rose-100',
+    'LBO · Buy-Side': 'bg-orange-50 text-orange-700 border-orange-100',
+    'Corporate Strategy': 'bg-emerald-50 text-emerald-700 border-emerald-100',
+    'Corporate Development': 'bg-teal-50 text-teal-700 border-teal-100',
+    'Market Research': 'bg-fuchsia-50 text-fuchsia-700 border-fuchsia-100',
+    'Operating Model': 'bg-sky-50 text-sky-700 border-sky-100',
+    'AI Workflow': 'bg-cyan-50 text-cyan-700 border-cyan-100',
+    'Valuation · Growth Equity': 'bg-violet-50 text-violet-700 border-violet-100',
+  }
+  return map[t] || 'bg-slate-50 text-slate-700 border-slate-200'
+}
+
+const Tombstone = ({ t, projects, onOpenProject }) => {
+  const linked = t.projectId ? (projects || []).find((p) => p.id === t.projectId) : null
+  const body = (
+    <>
+      <div className="flex items-start justify-between gap-3">
+        <div className="text-[10px] font-mono uppercase tracking-widest text-slate-400">{t.dealNumber} · {t.year}</div>
+        <div className={`text-[10px] uppercase tracking-widest px-2 py-0.5 rounded-md border ${typeBadgeClass(t.type)}`}>{t.type}</div>
+      </div>
+      <div className="mt-5 mb-1 text-center">
+        <div className="font-semibold text-[19px] md:text-[20px] leading-tight tracking-tight text-slate-900">{t.target}</div>
+        <div className="mt-1.5 text-[12px] text-slate-500 max-w-[28ch] mx-auto leading-snug">{t.subtitle}</div>
+      </div>
+      <div className="mt-4 flex items-center justify-center gap-2 text-[10px] uppercase tracking-widest text-slate-400">
+        <span className="h-px w-6 bg-slate-200" /><span>Transaction summary</span><span className="h-px w-6 bg-slate-200" />
+      </div>
+      <div className="mt-3 grid grid-cols-2 gap-x-4 gap-y-2 text-[12px]">
+        <div><div className="text-[10px] uppercase tracking-widest text-slate-400">Sector</div><div className="text-slate-800 mt-0.5">{t.sector}</div></div>
+        <div><div className="text-[10px] uppercase tracking-widest text-slate-400">Size / metric</div><div className="text-blue-700 font-mono mt-0.5">{t.size}</div></div>
+        <div className="col-span-2"><div className="text-[10px] uppercase tracking-widest text-slate-400">Role</div><div className="text-slate-800 mt-0.5">{t.role}</div></div>
+      </div>
+      <div className="mt-3 pt-3 border-t border-slate-100 text-[12px] text-slate-600 leading-relaxed">{t.outcome}</div>
+      {(t.tools || []).length > 0 && (
+        <div className="mt-3 flex flex-wrap gap-1">
+          {t.tools.map((tool) => (<span key={tool} className="text-[10px] px-2 py-0.5 rounded-md bg-slate-50 border border-slate-200 text-slate-600">{tool}</span>))}
         </div>
+      )}
+      {linked && (
+        <div className="mt-3 flex items-center gap-1 text-[11px] text-blue-600 font-medium">
+          <span>View full case study</span><ArrowUpRight className="h-3 w-3" />
+        </div>
+      )}
+    </>
+  )
+  const cls = 'group relative p-5 rounded-xl bg-white border border-slate-200 hover:border-blue-200 hover:shadow-lg hover:shadow-blue-600/5 transition text-left w-full h-full'
+  return linked
+    ? <motion.button whileHover={{ y: -3 }} transition={{ duration: 0.3 }} onClick={() => onOpenProject(linked)} className={cls}>{body}</motion.button>
+    : <motion.div whileHover={{ y: -3 }} transition={{ duration: 0.3 }} className={cls}>{body}</motion.div>
+}
+
+const SelectedTransactions = ({ onOpenProject }) => {
+  const { transactions, projects } = useSite()
+  const list = transactions || []
+  if (list.length === 0) return null
+  return (
+    <section id="transactions" className="relative max-w-[1400px] mx-auto px-6 md:px-10 py-16 md:py-24 border-t border-slate-100">
+      <div className="flex items-end justify-between flex-wrap gap-6 mb-8">
+        <div>
+          <Kicker>Selected transactions</Kicker>
+          <h2 className="mt-3 text-[26px] md:text-[36px] font-semibold text-slate-900 tracking-tight">Deal experience. <span className="text-slate-400">A public credentials page.</span></h2>
+          <p className="mt-3 max-w-2xl text-[14px] text-slate-600">Tombstone-style summary of representative transactions and strategic engagements. Confidential clients are anonymised; every mandate below has a corresponding artefact — model, memo, deck — available on request.</p>
+        </div>
+        <div className="text-[11px] uppercase tracking-widest text-slate-500">{list.length} representative mandates</div>
+      </div>
+      <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-4">
+        {list.map((t, i) => (<Reveal key={t.id} delay={0.05 + Math.min(i, 6) * 0.04}><Tombstone t={t} projects={projects} onOpenProject={onOpenProject} /></Reveal>))}
       </div>
     </section>
   )
 }
 
-/* --------------------------- Experience --------------------------- */
+/* ============================================================== */
+/*                       EXPERIENCE + EDUCATION                     */
+/* ============================================================== */
 
-const ExperienceSection = () => {
-  const { experience } = useSite()
+const ExperienceEducation = () => {
+  const { experience, education } = useSite()
   return (
-    <section id="experience" className="relative py-24 md:py-32 border-t border-white/5">
-      <div className="max-w-6xl mx-auto px-6 md:px-10">
-        <SectionKicker num="06">Experience</SectionKicker>
-        <RevealText delay={0.05}>
-          <h2 className="mt-4 font-serif text-[42px] md:text-[64px] leading-[1.02] tracking-[-0.02em]">
-            Where I&apos;ve built. <span className="text-neutral-500">A story in chapters.</span>
-          </h2>
-        </RevealText>
-        <div className="mt-14 relative pl-6 md:pl-10">
-          <div className="absolute left-2 md:left-4 top-2 bottom-2 w-px bg-gradient-to-b from-amber-400/40 via-white/10 to-transparent" />
-          {(experience || []).map((e, i) => (
-            <RevealText key={e.company + i} delay={i * 0.08}>
-              <div className="relative mb-10 md:mb-14 group">
-                <div className="absolute -left-6 md:-left-10 top-2 h-3 w-3 rounded-full bg-amber-400 ring-4 ring-amber-400/10 group-hover:ring-amber-400/25 transition" />
-                <div className="grid grid-cols-12 gap-4">
-                  <div className="col-span-12 md:col-span-4">
-                    <div className="text-[11px] font-mono uppercase tracking-widest text-neutral-500 flex items-center gap-1.5">
-                      <Calendar className="h-3.5 w-3.5" /> {e.period}
-                    </div>
-                    <div className="mt-1 text-[12px] text-neutral-500 flex items-center gap-1.5">
-                      <MapPin className="h-3.5 w-3.5" /> {e.location}
-                    </div>
-                  </div>
-                  <div className="col-span-12 md:col-span-8">
-                    <div className="font-serif text-2xl md:text-3xl tracking-tight">{e.company}</div>
-                    <div className="mt-1 text-[13px] text-amber-300/80">{e.role}</div>
-                    <ul className="mt-4 space-y-2">
-                      {(e.bullets || []).map((b, j) => (
-                        <li key={j} className="text-[14px] text-neutral-300 leading-relaxed flex gap-3">
-                          <Circle className="h-2 w-2 mt-2 text-amber-400 fill-amber-400 shrink-0" />
-                          {b}
-                        </li>
-                      ))}
-                    </ul>
-                  </div>
-                </div>
-              </div>
-            </RevealText>
-          ))}
-        </div>
-      </div>
-    </section>
-  )
-}
-
-/* ---------------------- Recruiter Snapshot ---------------------- */
-
-const RecruiterSnapshot = ({ onOpenProject, onOpenContact }) => {
-  const { owner, projects } = useSite()
-  const top = (projects || []).filter((p) => p.featured && !p.hidden).slice(0, 3)
-  return (
-    <section className="relative py-16 border-y border-amber-400/10 bg-amber-400/[0.02]">
-      <div className="max-w-7xl mx-auto px-6 md:px-10">
-        <div className="flex items-center gap-3 text-[11px] uppercase tracking-[0.22em] text-amber-300">
-          <Sparkles className="h-3.5 w-3.5" /> Recruiter mode · 60-second brief
-        </div>
-        <div className="mt-6 grid grid-cols-1 lg:grid-cols-3 gap-6">
-          <div className="lg:col-span-1 p-6 rounded-2xl bg-neutral-950 border border-white/10">
-            <div className="text-[11px] uppercase tracking-widest text-neutral-500">Snapshot</div>
-            <h3 className="mt-2 font-serif text-3xl tracking-tight">{owner?.name}</h3>
-            <p className="mt-2 text-[13px] text-neutral-400">{owner?.role}</p>
-            <div className="mt-5 grid grid-cols-2 gap-3">
-              {(owner?.metrics || []).map((m) => (
-                <div key={m.label} className="p-3 rounded-lg bg-white/[0.03] border border-white/5">
-                  <div className="font-serif text-xl">{m.value}</div>
-                  <div className="text-[10px] uppercase tracking-widest text-neutral-500 mt-0.5">{m.label}</div>
-                </div>
-              ))}
-            </div>
-            <div className="mt-5 flex gap-2">
-              <Button size="sm" onClick={onOpenContact} className="bg-amber-400 text-neutral-900 hover:bg-amber-300 rounded-full h-9">
-                <Mail className="h-3.5 w-3.5 mr-1.5" /> Contact
-              </Button>
-              {owner?.resumeUrl ? (
-                <a href={owner.resumeUrl} target="_blank" rel="noreferrer" className="inline-flex items-center gap-1.5 rounded-full h-9 bg-transparent border border-white/10 hover:bg-white/5 px-3 text-sm">
-                  <Download className="h-3.5 w-3.5" /> Resume
-                </a>
-              ) : (
-                <Button size="sm" variant="outline" onClick={() => alert('Set Resume URL in Admin → Content → Owner.')} className="rounded-full h-9 bg-transparent border-white/10 hover:bg-white/5">
-                  <Download className="h-3.5 w-3.5 mr-1.5" /> Resume
-                </Button>
-              )}
-            </div>
+    <section id="experience" className="relative max-w-[1400px] mx-auto px-6 md:px-10 py-16 md:py-24 border-t border-slate-100">
+      <div className="grid grid-cols-1 lg:grid-cols-[1.8fr_1fr] gap-10">
+        <div>
+          <div className="flex items-end justify-between mb-6">
+            <h2 className="text-[24px] md:text-[30px] font-semibold text-slate-900 tracking-tight">Experience</h2>
+            <a href="#experience" className="text-[12.5px] text-blue-600 hover:text-blue-700 inline-flex items-center gap-1">View full timeline <ArrowRight className="h-3.5 w-3.5" /></a>
           </div>
-          <div className="lg:col-span-2 p-6 rounded-2xl bg-neutral-950 border border-white/10">
-            <div className="text-[11px] uppercase tracking-widest text-neutral-500">Top featured projects</div>
-            <div className="mt-4 divide-y divide-white/5">
-              {top.map((p) => (
-                <button key={p.id} onClick={() => onOpenProject(p)} className="group w-full text-left py-4 flex items-center justify-between gap-4 hover:bg-white/[0.02] rounded-lg px-2 -mx-2 transition">
-                  <div className="flex items-center gap-4 min-w-0">
-                    <div className={`h-12 w-12 rounded-lg bg-gradient-to-br ${p.accent} flex items-center justify-center shrink-0 overflow-hidden`}>
-                      {p.coverImageUrl ? (
-                        <img src={p.coverImageUrl} alt="" className="w-full h-full object-cover" />
-                      ) : (
-                        <span className="font-serif text-2xl text-white/70">{p.coverEmoji}</span>
-                      )}
-                    </div>
-                    <div className="min-w-0">
-                      <div className="text-[10px] uppercase tracking-widest text-neutral-500">{p.category}</div>
-                      <div className="mt-0.5 font-serif text-lg tracking-tight truncate">{p.title}</div>
-                      <div className="mt-1 text-[12px] text-neutral-400 truncate">{p.impact}</div>
-                    </div>
+          <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
+            {(experience || []).map((e, i) => (
+              <Reveal key={e.company + i} delay={i * 0.06}>
+                <div className="p-5 rounded-xl bg-white border border-slate-200 hover:border-blue-200 hover:shadow-sm transition h-full">
+                  <div className="flex items-center gap-1.5 text-[10.5px] font-mono uppercase tracking-widest text-slate-500">
+                    <Calendar className="h-3 w-3" /> {e.period}
                   </div>
-                  <ArrowUpRight className="h-5 w-5 text-neutral-500 group-hover:text-amber-400 shrink-0" />
-                </button>
+                  <div className="mt-2 text-[16px] font-semibold text-slate-900 tracking-tight">{e.role}</div>
+                  <div className="text-[12.5px] text-blue-700">{e.company}</div>
+                  <div className="mt-1 text-[11.5px] text-slate-500 flex items-center gap-1"><MapPin className="h-3 w-3" /> {e.location}</div>
+                  <ul className="mt-3 space-y-1.5">
+                    {(e.bullets || []).map((b, j) => (
+                      <li key={j} className="text-[12.5px] text-slate-700 leading-relaxed flex gap-2">
+                        <Circle className="h-1.5 w-1.5 mt-1.5 text-blue-500 fill-blue-500 shrink-0" /> {b}
+                      </li>
+                    ))}
+                  </ul>
+                </div>
+              </Reveal>
+            ))}
+          </div>
+        </div>
+        <div>
+          <div className="flex items-end justify-between mb-6">
+            <h2 className="text-[24px] md:text-[30px] font-semibold text-slate-900 tracking-tight">Education</h2>
+            <a href="#experience" className="text-[12.5px] text-blue-600 hover:text-blue-700 inline-flex items-center gap-1">View all <ArrowRight className="h-3.5 w-3.5" /></a>
+          </div>
+          <div className="space-y-3">
+            {(education || []).map((e, i) => (
+              <Reveal key={e.id} delay={i * 0.08}>
+                <div className="p-4 rounded-xl bg-white border border-slate-200">
+                  <div className="text-[10.5px] font-mono uppercase tracking-widest text-slate-500">{e.period}</div>
+                  <div className="mt-1.5 text-[15px] font-semibold text-slate-900">{e.institution}</div>
+                  <div className="mt-0.5 text-[12.5px] text-blue-700">{e.degree}</div>
+                  {e.details && <div className="mt-2 text-[11.5px] text-slate-600 leading-relaxed">{e.details}</div>}
+                </div>
+              </Reveal>
+            ))}
+          </div>
+        </div>
+      </div>
+    </section>
+  )
+}
+
+/* ============================================================== */
+/*                       ASPIRATIONS + CONTACT                      */
+/* ============================================================== */
+
+const AspirationalFirms = () => {
+  const { aspirations } = useSite()
+  const groups = aspirations || []
+  if (groups.length === 0) return null
+  return (
+    <section className="relative max-w-[1400px] mx-auto px-6 md:px-10 py-16 md:py-24 border-t border-slate-100">
+      <div className="mb-8">
+        <Kicker>Ambition</Kicker>
+        <h2 className="mt-3 text-[26px] md:text-[32px] font-semibold text-slate-900 tracking-tight">The firms I hold my work to.</h2>
+        <p className="mt-2 text-[13.5px] text-slate-500">The bar these firms set is the bar I set.</p>
+      </div>
+      <div className="rounded-2xl bg-white border border-slate-200 p-6 md:p-8 grid grid-cols-1 md:grid-cols-2 lg:grid-cols-4 gap-6 md:gap-8">
+        {groups.map((g) => (
+          <div key={g.group}>
+            <div className="text-[10px] uppercase tracking-[0.22em] text-blue-700 pb-3 mb-3 border-b border-slate-100">{g.group}</div>
+            <ul className="space-y-2">
+              {g.firms.map((f) => (
+                <li key={f} className="font-serif text-[15px] text-slate-700 tracking-tight">{f}</li>
               ))}
-            </div>
-            {owner?.availability && (
-              <div className="mt-4 p-3 rounded-lg bg-emerald-400/[0.05] border border-emerald-400/20 flex items-center gap-2">
-                <div className="h-1.5 w-1.5 rounded-full bg-emerald-400 animate-pulse" />
-                <span className="text-[12px] text-emerald-200">{owner.availability}</span>
-              </div>
+            </ul>
+          </div>
+        ))}
+      </div>
+    </section>
+  )
+}
+
+const ContactSection = ({ onOpenContact }) => {
+  const { owner } = useSite()
+  return (
+    <section id="contact" className="relative max-w-[1400px] mx-auto px-6 md:px-10 py-20 md:py-32 border-t border-slate-100">
+      <div className="rounded-3xl bg-gradient-to-br from-blue-600 to-blue-800 p-10 md:p-16 text-white relative overflow-hidden">
+        <div className="absolute inset-0 opacity-10" style={{ backgroundImage: 'radial-gradient(circle at 30% 40%, rgba(255,255,255,0.4) 0%, transparent 60%)' }} />
+        <div className="relative">
+          <Kicker><span className="text-blue-100/80">Contact</span></Kicker>
+          <h2 className="mt-4 text-[36px] md:text-[52px] font-semibold tracking-tight leading-[1.05] max-w-3xl">Let&apos;s build the next chapter together.</h2>
+          <p className="mt-6 max-w-xl text-[15px] text-blue-100">{owner?.bio}</p>
+          <div className="mt-8 flex flex-wrap gap-3">
+            <button onClick={onOpenContact} className="inline-flex items-center gap-2 h-11 px-5 rounded-md bg-white text-blue-700 hover:bg-blue-50 text-[14px] font-medium transition">
+              <Mail className="h-4 w-4" /> Send a message
+            </button>
+            {owner?.linkedin && (
+              <a href={owner.linkedin} target="_blank" rel="noreferrer" className="inline-flex items-center gap-2 h-11 px-5 rounded-md bg-white/10 hover:bg-white/20 border border-white/20 text-white text-[14px] transition">
+                <Linkedin className="h-4 w-4" /> LinkedIn
+              </a>
+            )}
+            {owner?.email && (
+              <a href={`mailto:${owner.email}`} className="inline-flex items-center gap-2 h-11 px-5 rounded-md border border-white/20 hover:bg-white/10 text-white text-[14px] transition">
+                {owner.email}
+              </a>
             )}
           </div>
         </div>
@@ -794,87 +960,43 @@ const RecruiterSnapshot = ({ onOpenProject, onOpenContact }) => {
   )
 }
 
-/* ---------------------------- Contact ---------------------------- */
-
-const ContactSection = ({ onOpenContact }) => {
-  const { owner } = useSite()
-  return (
-    <section id="contact" className="relative py-24 md:py-32 border-t border-white/5">
-      <div className="max-w-6xl mx-auto px-6 md:px-10">
-        <div className="relative rounded-3xl overflow-hidden shine-border">
-          <div className="absolute inset-0 bg-gradient-to-br from-amber-500/10 via-transparent to-violet-500/10" />
-          <div className="absolute inset-0 grid-bg opacity-40" />
-          <div className="relative p-10 md:p-20">
-            <SectionKicker num="08">Contact</SectionKicker>
-            <RevealText delay={0.05}>
-              <h2 className="mt-6 font-serif text-[48px] md:text-[88px] leading-[0.95] tracking-[-0.02em] max-w-4xl">
-                Let&apos;s build the <span className="gold-gradient-text italic">next chapter</span> together.
-              </h2>
-            </RevealText>
-            <RevealText delay={0.15}>
-              <p className="mt-8 max-w-2xl text-neutral-400 text-[15px]">{owner?.bio}</p>
-            </RevealText>
-            <div className="mt-10 flex flex-wrap gap-3">
-              <MagneticButton onClick={onOpenContact} className="inline-flex items-center gap-2 rounded-full bg-gradient-to-b from-amber-300 to-amber-500 text-neutral-900 font-medium px-6 py-3 text-sm shadow-lg shadow-amber-500/20 hover:shadow-amber-500/40 transition">
-                <Mail className="h-4 w-4" /> Send a message
-              </MagneticButton>
-              {owner?.linkedin && (
-                <a href={owner.linkedin} target="_blank" rel="noreferrer" className="inline-flex items-center gap-2 rounded-full glass px-6 py-3 text-sm text-neutral-200 hover:bg-white/[0.08] transition">
-                  <Linkedin className="h-4 w-4" /> LinkedIn
-                </a>
-              )}
-              {owner?.email && (
-                <a href={`mailto:${owner.email}`} className="inline-flex items-center gap-2 rounded-full px-6 py-3 text-sm text-neutral-300 hover:text-white transition border border-white/10 hover:border-white/20">
-                  {owner.email}
-                </a>
-              )}
-            </div>
-          </div>
-        </div>
-      </div>
-    </section>
-  )
-}
-
-/* ------------------------- Contact Dialog ------------------------- */
+/* ============================================================== */
+/*                    CONTACT DIALOG (unchanged flow)               */
+/* ============================================================== */
 
 const ContactDialog = ({ open, onClose, recruiterMode }) => {
   const [form, setForm] = useState({ name: '', email: '', company: '', role: '', message: '' })
   const [sending, setSending] = useState(false)
   const [done, setDone] = useState(false)
   const submit = async (e) => {
-    e.preventDefault()
-    setSending(true)
+    e.preventDefault(); setSending(true)
     try {
       const res = await fetch('/api/contact', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ ...form, recruiterMode }) })
       if (res.ok) { setDone(true); setTimeout(() => { setDone(false); onClose() }, 1600) }
-    } catch (err) { console.error(err) } finally { setSending(false) }
+    } finally { setSending(false) }
   }
   return (
     <Dialog open={open} onOpenChange={(v) => !v && onClose()}>
-      <DialogContent className="max-w-lg bg-neutral-950 border-white/10">
-        <DialogHeader><DialogTitle className="font-serif text-2xl tracking-tight">Send a message</DialogTitle></DialogHeader>
+      <DialogContent className="max-w-lg bg-white border-slate-200">
+        <DialogHeader><DialogTitle className="text-[22px] font-semibold tracking-tight text-slate-900">Send a message</DialogTitle></DialogHeader>
         {done ? (
           <div className="py-10 text-center">
-            <div className="mx-auto h-12 w-12 rounded-full bg-emerald-400/15 flex items-center justify-center border border-emerald-400/30"><Check className="h-5 w-5 text-emerald-400" /></div>
-            <div className="mt-4 font-serif text-xl">Received. I&apos;ll get back within 24 hours.</div>
+            <div className="mx-auto h-12 w-12 rounded-full bg-emerald-50 flex items-center justify-center border border-emerald-100"><Check className="h-5 w-5 text-emerald-600" /></div>
+            <div className="mt-4 text-[16px] font-medium text-slate-900">Received. I&apos;ll get back within 24 hours.</div>
           </div>
         ) : (
           <form onSubmit={submit} className="space-y-3 mt-2">
             <div className="grid grid-cols-2 gap-3">
-              <input required placeholder="Your name" value={form.name} onChange={(e) => setForm({ ...form, name: e.target.value })} className="bg-white/[0.03] border border-white/10 rounded-lg px-3 py-2.5 text-sm placeholder:text-neutral-500 focus:outline-none focus:border-amber-400/40" />
-              <input required type="email" placeholder="Email" value={form.email} onChange={(e) => setForm({ ...form, email: e.target.value })} className="bg-white/[0.03] border border-white/10 rounded-lg px-3 py-2.5 text-sm placeholder:text-neutral-500 focus:outline-none focus:border-amber-400/40" />
+              <input required placeholder="Your name" value={form.name} onChange={(e) => setForm({ ...form, name: e.target.value })} className="bg-white border border-slate-200 rounded-lg px-3 py-2.5 text-sm focus:outline-none focus:border-blue-500" />
+              <input required type="email" placeholder="Email" value={form.email} onChange={(e) => setForm({ ...form, email: e.target.value })} className="bg-white border border-slate-200 rounded-lg px-3 py-2.5 text-sm focus:outline-none focus:border-blue-500" />
             </div>
             <div className="grid grid-cols-2 gap-3">
-              <input placeholder="Company" value={form.company} onChange={(e) => setForm({ ...form, company: e.target.value })} className="bg-white/[0.03] border border-white/10 rounded-lg px-3 py-2.5 text-sm placeholder:text-neutral-500 focus:outline-none focus:border-amber-400/40" />
-              <input placeholder="Your role" value={form.role} onChange={(e) => setForm({ ...form, role: e.target.value })} className="bg-white/[0.03] border border-white/10 rounded-lg px-3 py-2.5 text-sm placeholder:text-neutral-500 focus:outline-none focus:border-amber-400/40" />
+              <input placeholder="Company" value={form.company} onChange={(e) => setForm({ ...form, company: e.target.value })} className="bg-white border border-slate-200 rounded-lg px-3 py-2.5 text-sm focus:outline-none focus:border-blue-500" />
+              <input placeholder="Your role" value={form.role} onChange={(e) => setForm({ ...form, role: e.target.value })} className="bg-white border border-slate-200 rounded-lg px-3 py-2.5 text-sm focus:outline-none focus:border-blue-500" />
             </div>
-            <textarea required rows={5} placeholder="What are you hiring for / what would you like to discuss?" value={form.message} onChange={(e) => setForm({ ...form, message: e.target.value })} className="w-full bg-white/[0.03] border border-white/10 rounded-lg px-3 py-2.5 text-sm placeholder:text-neutral-500 focus:outline-none focus:border-amber-400/40 resize-none" />
-            <div className="flex items-center justify-between pt-2">
-              <div className="text-[11px] text-neutral-500">{recruiterMode ? 'Sent from Recruiter Mode · flagged as priority' : 'Direct inbound'}</div>
-              <Button type="submit" disabled={sending} className="bg-amber-400 text-neutral-900 hover:bg-amber-300 rounded-full h-9">
-                {sending ? 'Sending…' : 'Send'}
-              </Button>
+            <textarea required rows={5} placeholder="What are you hiring for / what would you like to discuss?" value={form.message} onChange={(e) => setForm({ ...form, message: e.target.value })} className="w-full bg-white border border-slate-200 rounded-lg px-3 py-2.5 text-sm focus:outline-none focus:border-blue-500 resize-none" />
+            <div className="flex items-center justify-end pt-2">
+              <Button type="submit" disabled={sending} className="bg-blue-600 text-white hover:bg-blue-700 h-10 rounded-md">{sending ? 'Sending…' : 'Send'}</Button>
             </div>
           </form>
         )}
@@ -883,253 +1005,41 @@ const ContactDialog = ({ open, onClose, recruiterMode }) => {
   )
 }
 
-/* --------------------- Command Palette (⌘K) --------------------- */
-
-const CommandPalette = ({ open, setOpen, onOpenProject, onOpenContact, setRecruiterMode, recruiterMode }) => {
-  const { projects, skills, owner } = useSite()
-  useEffect(() => {
-    const down = (e) => {
-      if ((e.key === 'k' || e.key === 'K') && (e.metaKey || e.ctrlKey)) {
-        e.preventDefault()
-        setOpen((o) => !o)
-      }
-    }
-    document.addEventListener('keydown', down)
-    return () => document.removeEventListener('keydown', down)
-  }, [setOpen])
-  const goto = (id) => { setOpen(false); setTimeout(() => document.getElementById(id)?.scrollIntoView({ behavior: 'smooth' }), 60) }
-  return (
-    <CommandDialog open={open} onOpenChange={setOpen}>
-      <CommandInput placeholder="Search projects, skills, sections…" />
-      <CommandList className="max-h-[420px]">
-        <CommandEmpty>No results.</CommandEmpty>
-        <CommandGroup heading="Quick actions">
-          <CommandItem onSelect={() => { setRecruiterMode(!recruiterMode); setOpen(false) }}><Sparkles className="mr-2 h-4 w-4 text-amber-400" />{recruiterMode ? 'Turn off Recruiter Mode' : 'Turn on Recruiter Mode (60-sec view)'}</CommandItem>
-          <CommandItem onSelect={() => { onOpenContact(); setOpen(false) }}><Mail className="mr-2 h-4 w-4" /> Contact me</CommandItem>
-          {owner?.resumeUrl && (
-            <CommandItem onSelect={() => { window.open(owner.resumeUrl, '_blank'); setOpen(false) }}><Download className="mr-2 h-4 w-4" /> Download resume</CommandItem>
-          )}
-        </CommandGroup>
-        <CommandSeparator />
-        <CommandGroup heading="Sections">
-          <CommandItem onSelect={() => goto('work')}><Layers className="mr-2 h-4 w-4" />Selected work</CommandItem>
-          <CommandItem onSelect={() => goto('chapters')}><FileText className="mr-2 h-4 w-4" />About</CommandItem>
-          <CommandItem onSelect={() => goto('skills')}><Zap className="mr-2 h-4 w-4" />Skills</CommandItem>
-          <CommandItem onSelect={() => goto('experience')}><Briefcase className="mr-2 h-4 w-4" />Experience</CommandItem>
-          <CommandItem onSelect={() => goto('contact')}><Mail className="mr-2 h-4 w-4" />Contact</CommandItem>
-        </CommandGroup>
-        <CommandSeparator />
-        <CommandGroup heading="Projects">
-          {(projects || []).filter((p) => !p.hidden).map((p) => (
-            <CommandItem key={p.id} onSelect={() => { setOpen(false); setTimeout(() => onOpenProject(p), 60) }} value={`${p.title} ${p.category} ${p.industry} ${(p.tags || []).join(' ')}`}>
-              <span className="mr-2 text-amber-400 font-serif">{p.coverEmoji}</span>
-              <span className="truncate">{p.title}</span>
-              <span className="ml-auto text-[10px] text-neutral-500 uppercase tracking-widest">{p.category}</span>
-            </CommandItem>
-          ))}
-        </CommandGroup>
-        <CommandSeparator />
-        <CommandGroup heading="Skills">
-          {(skills || []).flatMap((g) => g.items).map((s) => (
-            <CommandItem key={s} onSelect={() => goto('skills')} value={s}>
-              <Zap className="mr-2 h-4 w-4 text-amber-400/70" />{s}
-            </CommandItem>
-          ))}
-        </CommandGroup>
-      </CommandList>
-    </CommandDialog>
-  )
-}
-
-/* --------------------------- Footer --------------------------- */
+/* ============================================================== */
+/*                             FOOTER                               */
+/* ============================================================== */
 
 const Footer = () => {
   const { owner } = useSite()
   return (
-    <footer className="border-t border-white/5 py-10 mt-10">
-      <div className="max-w-7xl mx-auto px-6 md:px-10 flex flex-wrap items-center justify-between gap-4 text-[12px] text-neutral-500">
+    <footer className="border-t border-slate-100 py-10 mt-10">
+      <div className="max-w-[1400px] mx-auto px-6 md:px-10 flex flex-wrap items-center justify-between gap-4 text-[12px] text-slate-500">
         <div>© {new Date().getFullYear()} {owner?.name}. Designed &amp; built as a product, not a template.</div>
         <div className="flex items-center gap-4">
-          {owner?.linkedin && <a href={owner.linkedin} className="hover:text-neutral-200 transition">LinkedIn</a>}
-          {owner?.email && <a href={`mailto:${owner.email}`} className="hover:text-neutral-200 transition">{owner.email}</a>}
-          <a href="/admin" className="hover:text-amber-300 transition">Admin</a>
-          <span className="font-mono">v2025.06 · Phase 3</span>
+          {owner?.linkedin && <a href={owner.linkedin} className="hover:text-blue-700 transition">LinkedIn</a>}
+          {owner?.email && <a href={`mailto:${owner.email}`} className="hover:text-blue-700 transition">{owner.email}</a>}
+          <a href="/admin" className="hover:text-blue-700 transition">Admin</a>
+          <span className="font-mono">v2025.06 · Phase 6A</span>
         </div>
       </div>
     </footer>
   )
 }
 
-/* --------------------- Scroll progress bar --------------------- */
-
-const ScrollBar = () => {
-  const { scrollYProgress } = useScroll()
-  const scaleX = useSpring(scrollYProgress, { stiffness: 100, damping: 30, restDelta: 0.001 })
-  return (<motion.div style={{ scaleX }} className="fixed top-0 left-0 right-0 h-[2px] bg-gradient-to-r from-amber-400 via-amber-300 to-amber-500 origin-left z-50" />)
-}
-
-/* ------------------- Selected Transactions (Tombstones) ------------------- */
-
-const typeBadgeClass = (t) => {
-  const map = {
-    'IPO': 'bg-amber-400/10 text-amber-200 border-amber-400/25',
-    'Valuation': 'bg-violet-400/10 text-violet-200 border-violet-400/25',
-    'M&A · Sell-Side': 'bg-rose-400/10 text-rose-200 border-rose-400/25',
-    'M&A · Buy-Side': 'bg-rose-400/10 text-rose-200 border-rose-400/25',
-    'LBO · Buy-Side': 'bg-orange-400/10 text-orange-200 border-orange-400/25',
-    'Corporate Strategy': 'bg-teal-400/10 text-teal-200 border-teal-400/25',
-    'Corporate Development': 'bg-emerald-400/10 text-emerald-200 border-emerald-400/25',
-    'Market Research': 'bg-fuchsia-400/10 text-fuchsia-200 border-fuchsia-400/25',
-    'Operating Model': 'bg-sky-400/10 text-sky-200 border-sky-400/25',
-    'AI Workflow': 'bg-cyan-400/10 text-cyan-200 border-cyan-400/25',
-    'Valuation · Growth Equity': 'bg-violet-400/10 text-violet-200 border-violet-400/25',
-  }
-  return map[t] || 'bg-white/5 text-neutral-300 border-white/10'
-}
-
-const Tombstone = ({ t, onOpenProject, projects }) => {
-  const linked = t.projectId ? (projects || []).find((p) => p.id === t.projectId) : null
-  const inner = (
-    <>
-      <div className="flex items-start justify-between gap-3">
-        <div className="text-[10px] font-mono uppercase tracking-widest text-neutral-500">{t.dealNumber} · {t.year}</div>
-        <div className={`text-[10px] uppercase tracking-widest px-2 py-0.5 rounded-full border ${typeBadgeClass(t.type)}`}>{t.type}</div>
-      </div>
-      <div className="mt-6 mb-1 text-center">
-        <div className="font-serif text-2xl md:text-[26px] leading-tight tracking-tight">{t.target}</div>
-        <div className="mt-2 text-[12.5px] text-neutral-400 max-w-[26ch] mx-auto leading-snug">{t.subtitle}</div>
-      </div>
-      <div className="mt-5 flex items-center justify-center gap-2 text-[10px] uppercase tracking-widest text-neutral-500">
-        <span className="h-px w-6 bg-neutral-700" />
-        <span>Transaction summary</span>
-        <span className="h-px w-6 bg-neutral-700" />
-      </div>
-      <div className="mt-3 grid grid-cols-2 gap-x-4 gap-y-2 text-[12px]">
-        <div><div className="text-[10px] uppercase tracking-widest text-neutral-500">Sector</div><div className="text-neutral-200 mt-0.5">{t.sector}</div></div>
-        <div><div className="text-[10px] uppercase tracking-widest text-neutral-500">Size / metric</div><div className="text-amber-200 font-mono mt-0.5">{t.size}</div></div>
-        <div className="col-span-2"><div className="text-[10px] uppercase tracking-widest text-neutral-500">Role</div><div className="text-neutral-200 mt-0.5">{t.role}</div></div>
-      </div>
-      <div className="mt-4 pt-3 border-t border-white/5 text-[12px] text-neutral-300 leading-relaxed">{t.outcome}</div>
-      {(t.tools || []).length > 0 && (
-        <div className="mt-3 flex flex-wrap gap-1">
-          {t.tools.map((tool) => (<span key={tool} className="text-[10px] px-2 py-0.5 rounded-full bg-white/[0.03] border border-white/10 text-neutral-400">{tool}</span>))}
-        </div>
-      )}
-      {linked && (
-        <div className="mt-4 flex items-center gap-1.5 text-[11px] text-amber-300/90 group-hover:text-amber-200 transition">
-          <span>View full case study</span>
-          <ArrowUpRight className="h-3 w-3" />
-        </div>
-      )}
-    </>
-  )
-  const cls = 'group relative p-6 rounded-2xl bg-neutral-950 border border-white/[0.06] hover:border-amber-400/30 transition-all shine-border overflow-hidden text-left w-full h-full'
-  return linked ? (
-    <motion.button whileHover={{ y: -3 }} transition={{ duration: 0.3 }} onClick={() => onOpenProject(linked)} className={cls}>{inner}</motion.button>
-  ) : (
-    <motion.div whileHover={{ y: -3 }} transition={{ duration: 0.3 }} className={cls}>{inner}</motion.div>
-  )
-}
-
-const SelectedTransactions = ({ onOpenProject }) => {
-  const { transactions, projects } = useSite()
-  const list = transactions || []
-  if (list.length === 0) return null
-  return (
-    <section id="transactions" className="relative py-24 md:py-32 border-t border-white/5">
-      <div className="max-w-7xl mx-auto px-6 md:px-10">
-        <div className="flex items-end justify-between flex-wrap gap-6 mb-10">
-          <div>
-            <SectionKicker num="03">Selected transactions</SectionKicker>
-            <RevealText delay={0.05}>
-              <h2 className="mt-4 font-serif text-[42px] md:text-[64px] leading-[1.02] tracking-[-0.02em]">
-                Deal experience. <span className="text-neutral-500">A public credentials page.</span>
-              </h2>
-            </RevealText>
-            <RevealText delay={0.15}>
-              <p className="mt-4 max-w-2xl text-[14px] text-neutral-400">
-                A tombstone-style summary of representative transactions and strategic engagements. Confidential clients are anonymised; every mandate below has a corresponding artefact — model, memo, deck — available on request.
-              </p>
-            </RevealText>
-          </div>
-          <div className="text-[11px] uppercase tracking-widest text-neutral-500">{list.length} representative mandates</div>
-        </div>
-        <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-4">
-          {list.map((t, i) => (
-            <RevealText key={t.id} delay={0.05 + Math.min(i, 6) * 0.05}>
-              <Tombstone t={t} projects={projects} onOpenProject={onOpenProject} />
-            </RevealText>
-          ))}
-        </div>
-      </div>
-    </section>
-  )
-}
-
-/* ------------------- Aspirational Firms (credentials wall) ------------------- */
-
-const AspirationalFirms = () => {
-  const { aspirations } = useSite()
-  const groups = aspirations || []
-  if (groups.length === 0) return null
-  return (
-    <section className="relative py-24 md:py-32 border-t border-white/5">
-      <div className="max-w-7xl mx-auto px-6 md:px-10">
-        <SectionKicker num="07">Ambition</SectionKicker>
-        <RevealText delay={0.05}>
-          <h2 className="mt-4 font-serif text-[42px] md:text-[64px] leading-[1.02] tracking-[-0.02em]">
-            The firms I hold my work to. <span className="text-neutral-500">The bar they set is the bar I set.</span>
-          </h2>
-        </RevealText>
-        <RevealText delay={0.15}>
-          <div className="mt-12 relative rounded-2xl overflow-hidden shine-border">
-            <div className="absolute inset-0 bg-gradient-to-br from-white/[0.02] via-transparent to-amber-500/[0.03]" />
-            <div className="relative p-6 md:p-10 grid grid-cols-1 md:grid-cols-2 lg:grid-cols-4 gap-6 md:gap-10">
-              {groups.map((g) => (
-                <div key={g.group}>
-                  <div className="text-[10px] uppercase tracking-[0.22em] text-amber-300/80 pb-3 mb-3 border-b border-white/10">
-                    {g.group}
-                  </div>
-                  <ul className="space-y-2.5">
-                    {g.firms.map((f) => (
-                      <li key={f} className="font-serif text-[17px] text-neutral-200/85 tracking-tight hover:text-white transition">
-                        {f}
-                      </li>
-                    ))}
-                  </ul>
-                </div>
-              ))}
-            </div>
-            <div className="relative px-6 md:px-10 pb-6 pt-2 text-[11px] text-neutral-500 border-t border-white/5">
-              Aspirational credentials wall · Compiled June 2025 · Grayscale by design
-            </div>
-          </div>
-        </RevealText>
-      </div>
-    </section>
-  )
-}
-
-/* ============================== APP ============================== */
+/* ============================================================== */
+/*                              APP                                 */
+/* ============================================================== */
 
 function App() {
   const [content, setContent] = useState(SEED_CONTENT)
   const [recruiterMode, setRecruiterMode] = useState(false)
-  const [cmdOpen, setCmdOpen] = useState(false)
   const [activeProject, setActiveProject] = useState(null)
   const [projectOpen, setProjectOpen] = useState(false)
   const [contactOpen, setContactOpen] = useState(false)
 
   useEffect(() => {
     let cancelled = false
-    fetch('/api/content')
-      .then((r) => r.json())
-      .then((data) => {
-        if (cancelled || !data || data.error) return
-        // Merge in case remote is missing keys
-        setContent({ ...SEED_CONTENT, ...data })
-      })
-      .catch(() => {})
+    fetch('/api/content').then((r) => r.json()).then((d) => { if (!cancelled && d && !d.error) setContent({ ...SEED_CONTENT, ...d }) }).catch(() => {})
     return () => { cancelled = true }
   }, [])
 
@@ -1138,22 +1048,18 @@ function App() {
 
   return (
     <SiteContext.Provider value={content}>
-      <main className="relative min-h-screen">
-        <ScrollBar />
-        <Nav recruiterMode={recruiterMode} setRecruiterMode={setRecruiterMode} onOpenSearch={() => setCmdOpen(true)} />
+      <main className="relative min-h-screen bg-white text-slate-900">
+        <Nav onOpenContact={() => setContactOpen(true)} recruiterMode={recruiterMode} setRecruiterMode={setRecruiterMode} />
         <Hero onOpenContact={() => setContactOpen(true)} />
-        {recruiterMode && <RecruiterSnapshot onOpenProject={openProject} onOpenContact={() => setContactOpen(true)} />}
-        <Marquee />
-        {!recruiterMode && <Chapters />}
+        <MetricsStrip />
+        <MyStory />
+        <Projects onOpenProject={openProject} />
         <SelectedTransactions onOpenProject={openProject} />
-        <Projects recruiterMode={recruiterMode} onOpenProject={openProject} />
-        {!recruiterMode && <SkillsSection />}
-        <ExperienceSection />
-        {!recruiterMode && <AspirationalFirms />}
+        <ExperienceEducation />
+        <AspirationalFirms />
         <ContactSection onOpenContact={() => setContactOpen(true)} />
         <Footer />
-        <CommandPalette open={cmdOpen} setOpen={setCmdOpen} onOpenProject={openProject} onOpenContact={() => setContactOpen(true)} setRecruiterMode={setRecruiterMode} recruiterMode={recruiterMode} />
-        <CaseStudyDialog project={activeProject} open={projectOpen} onClose={closeProject} onOpenAnother={(p) => { setActiveProject(p) }} />
+        <CaseStudyDialog project={activeProject} open={projectOpen} onClose={closeProject} onOpenAnother={(p) => setActiveProject(p)} />
         <ContactDialog open={contactOpen} onClose={() => setContactOpen(false)} recruiterMode={recruiterMode} />
       </main>
     </SiteContext.Provider>
