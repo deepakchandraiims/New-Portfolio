@@ -17,6 +17,7 @@ import {
 } from '@/components/ui/command'
 import { SEED_CONTENT } from '@/lib/portfolio-data'
 import { CATEGORY_META, formatBytes, previewUrl } from '@/lib/file-utils'
+import { PieChart as RPieChart, Pie, Cell, ResponsiveContainer, Tooltip as RTooltip } from 'recharts'
 
 const PORTRAIT = 'https://images.unsplash.com/photo-1519085360753-af0119f7cbe7?crop=entropy&cs=srgb&fm=jpg&ixid=M3w4NjY2NzZ8MHwxfHNlYXJjaHwxfHxidXNpbmVzc21hbiUyMHN1aXR8ZW58MHx8fGJsYWNrfDE3ODQwMTMxMjR8MA&ixlib=rb-4.1.0&q=85&w=900'
 
@@ -608,6 +609,186 @@ const Projects = ({ onOpenProject }) => {
 }
 
 /* ============================================================== */
+/*                       INVESTMENT LAB                             */
+/* ============================================================== */
+
+const LAB_ALLOCATION = [
+  { name: 'Equities',      value: 62.3, color: '#2563EB' },
+  { name: 'Mutual Funds',  value: 15.4, color: '#60A5FA' },
+  { name: 'Cash',          value: 8.7,  color: '#93C5FD' },
+  { name: 'Fixed Income',  value: 7.7,  color: '#0EA5E9' },
+  { name: 'Gold',          value: 4.4,  color: '#F59E0B' },
+  { name: 'Others',        value: 1.5,  color: '#CBD5E1' },
+]
+
+const LAB_HOLDINGS = [
+  { name: 'HDFC Bank',        weight: '19.48%', delta: '+23.6%', up: true },
+  { name: 'Infosys',          weight: '12.31%', delta: '+18.2%', up: true },
+  { name: 'ICICI Bank',       weight: '10.97%', delta: '+15.7%', up: true },
+  { name: 'Axis Mutual Fund', weight: '8.42%',  delta: '+12.1%', up: true },
+]
+
+const LAB_TABS = ['Investment Memos', 'Risk Metrics', 'Monte Carlo', 'Attribution', 'Letters']
+
+const InvestmentLab = () => {
+  return (
+    <section id="lab" className="relative max-w-[1400px] mx-auto px-6 md:px-10 py-16 md:py-24 border-t border-slate-100">
+      <div className="flex items-end justify-between flex-wrap gap-4 mb-8">
+        <h2 className="text-[26px] md:text-[32px] font-semibold text-slate-900 tracking-tight">Investment Lab Snapshot</h2>
+        <a href="#lab" className="text-[13px] text-blue-600 hover:text-blue-700 inline-flex items-center gap-1">Enter Investment Lab <ArrowRight className="h-3.5 w-3.5" /></a>
+      </div>
+
+      <div className="grid grid-cols-1 lg:grid-cols-4 gap-4">
+        {/* Portfolio Value */}
+        <Reveal>
+          <div className="glass-strong rounded-2xl p-6 h-full">
+            <div className="text-[10px] uppercase tracking-[0.22em] text-slate-500">Portfolio Value</div>
+            <div className="mt-3 text-[34px] font-semibold text-slate-900 tracking-tight leading-none">
+              <CountUp raw="1.17" /><span className="text-[22px] text-slate-500 ml-1">Cr</span>
+            </div>
+            <div className="mt-1 text-[11px] text-slate-500">₹ Indian Rupees</div>
+
+            <div className="mt-6 grid grid-cols-2 gap-4">
+              <div>
+                <div className="text-[10px] uppercase tracking-widest text-slate-400">Absolute Return</div>
+                <div className="text-[16px] font-semibold text-emerald-600 mt-0.5">+17.42%</div>
+              </div>
+              <div>
+                <div className="text-[10px] uppercase tracking-widest text-slate-400">CAGR</div>
+                <div className="text-[16px] font-semibold text-emerald-600 mt-0.5">+14.08%</div>
+              </div>
+              <div>
+                <div className="text-[10px] uppercase tracking-widest text-slate-400">Holdings</div>
+                <div className="text-[16px] font-semibold text-slate-900 mt-0.5">9</div>
+              </div>
+              <div>
+                <div className="text-[10px] uppercase tracking-widest text-slate-400">Sectors</div>
+                <div className="text-[16px] font-semibold text-slate-900 mt-0.5">6</div>
+              </div>
+            </div>
+          </div>
+        </Reveal>
+
+        {/* Asset Allocation */}
+        <Reveal delay={0.08}>
+          <div className="glass-strong rounded-2xl p-6 h-full">
+            <div className="text-[10px] uppercase tracking-[0.22em] text-slate-500">Asset Allocation</div>
+            <div className="mt-4 grid grid-cols-[120px_1fr] gap-4 items-center">
+              <div className="relative w-full h-[120px]">
+                <ResponsiveContainer>
+                  <RPieChart>
+                    <Pie data={LAB_ALLOCATION} dataKey="value" innerRadius={38} outerRadius={58} paddingAngle={2} stroke="none">
+                      {LAB_ALLOCATION.map((e, i) => <Cell key={i} fill={e.color} />)}
+                    </Pie>
+                    <RTooltip contentStyle={{ background: 'white', border: '1px solid #E2E8F0', borderRadius: 8, fontSize: 11 }} formatter={(v) => `${v}%`} />
+                  </RPieChart>
+                </ResponsiveContainer>
+              </div>
+              <ul className="space-y-1.5">
+                {LAB_ALLOCATION.map((a) => (
+                  <li key={a.name} className="flex items-center justify-between text-[11.5px]">
+                    <span className="flex items-center gap-1.5">
+                      <span className="h-2 w-2 rounded-full" style={{ background: a.color }} />
+                      <span className="text-slate-700">{a.name}</span>
+                    </span>
+                    <span className="text-slate-500 font-mono tabular-nums">{a.value}%</span>
+                  </li>
+                ))}
+              </ul>
+            </div>
+          </div>
+        </Reveal>
+
+        {/* Top Holdings */}
+        <Reveal delay={0.16}>
+          <div className="glass-strong rounded-2xl p-6 h-full">
+            <div className="text-[10px] uppercase tracking-[0.22em] text-slate-500">Top Holdings</div>
+            <ul className="mt-4 space-y-3">
+              {LAB_HOLDINGS.map((h) => (
+                <li key={h.name} className="flex items-center justify-between">
+                  <span className="text-[13px] font-medium text-slate-900">{h.name}</span>
+                  <div className="flex items-center gap-3 text-[12px]">
+                    <span className="text-slate-500 font-mono">{h.weight}</span>
+                    <span className="text-emerald-600 font-medium">{h.delta}</span>
+                  </div>
+                </li>
+              ))}
+            </ul>
+            <a href="#lab" className="mt-4 inline-flex items-center gap-1 text-[12px] text-blue-600 hover:text-blue-700">View all holdings <ArrowRight className="h-3 w-3" /></a>
+          </div>
+        </Reveal>
+
+        {/* Journal Highlight */}
+        <Reveal delay={0.24}>
+          <div className="glass-strong rounded-2xl p-6 h-full">
+            <div className="text-[10px] uppercase tracking-[0.22em] text-slate-500">Journal Highlight</div>
+            <div className="mt-4 inline-flex items-center gap-1.5 text-[10px] font-semibold uppercase tracking-widest text-rose-700 bg-rose-50 border border-rose-100 px-2 py-0.5 rounded-md">
+              <span className="h-1.5 w-1.5 rounded-full bg-rose-500" /> Losing position
+            </div>
+            <div className="mt-3 text-[17px] font-semibold text-slate-900 tracking-tight leading-tight">Paytm (One97)</div>
+            <div className="mt-1 text-[13px] text-slate-600">Exited at <span className="text-rose-600 font-medium">-28.14%</span></div>
+            <p className="mt-3 text-[12px] text-slate-600 leading-relaxed">
+              Documented loss. Important lesson in valuation &amp; risk management — governance signals were louder than growth metrics, in hindsight.
+            </p>
+            <a href="#lab" className="mt-4 inline-flex items-center gap-1 text-[12px] text-blue-600 hover:text-blue-700">View Journal <ArrowRight className="h-3 w-3" /></a>
+          </div>
+        </Reveal>
+      </div>
+
+      {/* Tabs */}
+      <div className="mt-6 rounded-2xl bg-white border border-slate-200 p-1 flex items-center gap-1 flex-wrap">
+        {LAB_TABS.map((t, i) => {
+          const Icon = [FileText, BarChart3, PieChart, LineChart, BookOpen][i]
+          return (
+            <button key={t} className="flex-1 min-w-[140px] flex items-center justify-center gap-1.5 px-4 py-2.5 rounded-xl text-[12.5px] text-slate-600 hover:text-blue-700 hover:bg-blue-50 transition">
+              <Icon className="h-3.5 w-3.5" /> {t}
+            </button>
+          )
+        })}
+      </div>
+    </section>
+  )
+}
+
+/* ============================================================== */
+/*                          TESTIMONIALS                            */
+/* ============================================================== */
+
+const Testimonials = () => {
+  const { testimonials } = useSite()
+  const list = testimonials || []
+  if (list.length === 0) return null
+  return (
+    <section className="relative max-w-[1400px] mx-auto px-6 md:px-10 py-16 md:py-24 border-t border-slate-100">
+      <div className="mb-10 max-w-2xl">
+        <Kicker>What people say</Kicker>
+        <h2 className="mt-3 text-[26px] md:text-[32px] font-semibold text-slate-900 tracking-tight">Selected references.</h2>
+        <p className="mt-2 text-[13.5px] text-slate-500">From partners, principals and MDs I have worked with on transactions and strategy engagements.</p>
+      </div>
+      <div className="grid grid-cols-1 md:grid-cols-2 gap-5">
+        {list.map((t, i) => (
+          <Reveal key={t.id} delay={i * 0.08}>
+            <div className="relative p-6 md:p-7 rounded-2xl bg-white border border-slate-200 hover:border-blue-200 transition h-full">
+              <div className="absolute top-4 right-5 font-serif text-[80px] text-blue-100 leading-none select-none">&ldquo;</div>
+              <p className="relative text-[15.5px] text-slate-800 leading-relaxed">&ldquo;{t.quote}&rdquo;</p>
+              <div className="mt-6 flex items-center gap-3">
+                <div className="h-10 w-10 rounded-full bg-blue-50 border border-blue-100 flex items-center justify-center text-blue-700 font-semibold text-[13px]">
+                  {t.name.split(' ').map((s) => s[0]).slice(0, 2).join('')}
+                </div>
+                <div>
+                  <div className="text-[13px] font-semibold text-slate-900">{t.name}</div>
+                  <div className="text-[11.5px] text-slate-500">{t.title} · {t.company}</div>
+                </div>
+              </div>
+            </div>
+          </Reveal>
+        ))}
+      </div>
+    </section>
+  )
+}
+
+/* ============================================================== */
 /*                    CASE STUDY DIALOG                             */
 /* ============================================================== */
 
@@ -1055,7 +1236,9 @@ function App() {
         <MyStory />
         <Projects onOpenProject={openProject} />
         <SelectedTransactions onOpenProject={openProject} />
+        <InvestmentLab />
         <ExperienceEducation />
+        <Testimonials />
         <AspirationalFirms />
         <ContactSection onOpenContact={() => setContactOpen(true)} />
         <Footer />
